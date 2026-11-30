@@ -1,0 +1,625 @@
+<!DOCTYPE HTML>
+<html lang="en" class="light sidebar-visible" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>exo：把多台 Mac 拼成一台 AI 集群（事件溯源 + MLX 分布式） - Bingtan&#x27;s Wiki</title>
+
+
+        <!-- Custom HTML head -->
+
+        <meta name="description" content="">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="theme-color" content="#ffffff">
+
+        <link rel="icon" href="../../../favicon-de23e50b.svg">
+        <link rel="shortcut icon" href="../../../favicon-8114d1fc.png">
+        <link rel="stylesheet" href="../../../css/variables-8adf115d.css">
+        <link rel="stylesheet" href="../../../css/general-2459343d.css">
+        <link rel="stylesheet" href="../../../css/chrome-ae938929.css">
+        <link rel="stylesheet" href="../../../css/print-9e4910d8.css" media="print">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="../../../fonts/fonts-9644e21d.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" id="mdbook-highlight-css" href="../../../highlight-493f70e1.css">
+        <link rel="stylesheet" id="mdbook-tomorrow-night-css" href="../../../tomorrow-night-4c0ae647.css">
+        <link rel="stylesheet" id="mdbook-ayu-highlight-css" href="../../../ayu-highlight-3fdfc3ac.css">
+
+        <!-- Custom theme stylesheets -->
+
+
+        <!-- Provide site root and default themes to javascript -->
+        <script>
+            const path_to_root = "../../../";
+            const default_light_theme = "light";
+            const default_dark_theme = "navy";
+            window.path_to_searchindex_js = "../../../searchindex-dc8e0756.js";
+        </script>
+        <!-- Start loading toc.js asap -->
+        <script src="../../../toc-98eb5e07.js"></script>
+    </head>
+    <body>
+    <div id="mdbook-help-container">
+        <div id="mdbook-help-popup">
+            <h2 class="mdbook-help-title">Keyboard shortcuts</h2>
+            <div>
+                <p>Press <kbd>←</kbd> or <kbd>→</kbd> to navigate between chapters</p>
+                <p>Press <kbd>S</kbd> or <kbd>/</kbd> to search in the book</p>
+                <p>Press <kbd>?</kbd> to show this help</p>
+                <p>Press <kbd>Esc</kbd> to hide this help</p>
+            </div>
+        </div>
+    </div>
+    <div id="mdbook-body-container">
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                let theme = localStorage.getItem('mdbook-theme');
+                let sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            const default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? default_dark_theme : default_light_theme;
+            let theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            const html = document.documentElement;
+            html.classList.remove('light')
+            html.classList.add(theme);
+            html.classList.add("js");
+        </script>
+
+        <input type="checkbox" id="mdbook-sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            let sidebar = null;
+            const sidebar_toggle = document.getElementById("mdbook-sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+                sidebar_toggle.checked = false;
+            }
+            if (sidebar === 'visible') {
+                sidebar_toggle.checked = true;
+            } else {
+                html.classList.remove('sidebar-visible');
+            }
+        </script>
+
+        <nav id="mdbook-sidebar" class="sidebar" aria-label="Table of contents">
+            <!-- populated by js -->
+            <mdbook-sidebar-scrollbox class="sidebar-scrollbox"></mdbook-sidebar-scrollbox>
+            <noscript>
+                <iframe class="sidebar-iframe-outer" src="../../../toc.html"></iframe>
+            </noscript>
+            <div id="mdbook-sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <div id="mdbook-page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                <div id="mdbook-menu-bar-hover-placeholder"></div>
+                <div id="mdbook-menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="mdbook-sidebar-toggle" class="icon-button" for="mdbook-sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="mdbook-sidebar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M0 96C0 78.3 14.3 64 32 64H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32C14.3 128 0 113.7 0 96zM0 256c0-17.7 14.3-32 32-32H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32c-17.7 0-32-14.3-32-32zM448 416c0 17.7-14.3 32-32 32H32c-17.7 0-32-14.3-32-32s14.3-32 32-32H416c17.7 0 32 14.3 32 32z"/></svg></span>
+                        </label>
+                        <button id="mdbook-theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="mdbook-theme-list">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M371.3 367.1c27.3-3.9 51.9-19.4 67.2-42.9L600.2 74.1c12.6-19.5 9.4-45.3-7.6-61.2S549.7-4.4 531.1 9.6L294.4 187.2c-24 18-38.2 46.1-38.4 76.1L371.3 367.1zm-19.6 25.4l-116-104.4C175.9 290.3 128 339.6 128 400c0 3.9 .2 7.8 .6 11.6c1.8 17.5-10.2 36.4-27.8 36.4H96c-17.7 0-32 14.3-32 32s14.3 32 32 32H240c61.9 0 112-50.1 112-112c0-2.5-.1-5-.2-7.5z"/></svg></span>
+                        </button>
+                        <ul id="mdbook-theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-default_theme">Auto</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-ayu">Ayu</button></li>
+                        </ul>
+                        <button id="mdbook-search-toggle" class="icon-button" type="button" title="Search (`/`)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="/ s" aria-controls="mdbook-searchbar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M416 208c0 45.9-14.9 88.3-40 122.7L502.6 457.4c12.5 12.5 12.5 32.8 0 45.3s-32.8 12.5-45.3 0L330.7 376c-34.4 25.2-76.8 40-122.7 40C93.1 416 0 322.9 0 208S93.1 0 208 0S416 93.1 416 208zM208 352c79.5 0 144-64.5 144-144s-64.5-144-144-144S64 128.5 64 208s64.5 144 144 144z"/></svg></span>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">Bingtan&#x27;s Wiki</h1>
+
+                    <div class="right-buttons">
+                        <a href="../../../print.html" title="Print this book" aria-label="Print this book">
+                            <span class=fa-svg id="print-button"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M128 0C92.7 0 64 28.7 64 64v96h64V64H354.7L384 93.3V160h64V93.3c0-17-6.7-33.3-18.7-45.3L400 18.7C388 6.7 371.7 0 354.7 0H128zM384 352v32 64H128V384 368 352H384zm64 32h32c17.7 0 32-14.3 32-32V256c0-35.3-28.7-64-64-64H64c-35.3 0-64 28.7-64 64v96c0 17.7 14.3 32 32 32H64v64c0 35.3 28.7 64 64 64H384c35.3 0 64-28.7 64-64V384zm-16-88c-13.3 0-24-10.7-24-24s10.7-24 24-24s24 10.7 24 24s-10.7 24-24 24z"/></svg></span>
+                        </a>
+                        <a href="https://github.com/lubingtan/lubingtan.github.io" title="Git repository" aria-label="Git repository">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 496 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M165.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6zm-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3zm44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9zM244.8 8C106.1 8 0 113.3 0 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C428.2 457.8 496 362.9 496 252 496 113.3 383.5 8 244.8 8zM97.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1zm-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7zm32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1zm-11.4-14.7c-1.6 1-1.6 3.6 0 5.9 1.6 2.3 4.3 3.3 5.6 2.3 1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2z"/></svg></span>
+                        </a>
+                        <a href="https://github.com/lubingtan/lubingtan.github.io/edit/main/src/docs/Machine_Learning/Inference/exo.md" title="Suggest an edit" aria-label="Suggest an edit" rel="edit">
+                            <span class=fa-svg id="git-edit-button"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M421.7 220.3l-11.3 11.3-22.6 22.6-205 205c-6.6 6.6-14.8 11.5-23.8 14.1L30.8 511c-8.4 2.5-17.5 .2-23.7-6.1S-1.5 489.7 1 481.2L38.7 353.1c2.6-9 7.5-17.2 14.1-23.8l205-205 22.6-22.6 11.3-11.3 33.9 33.9 62.1 62.1 33.9 33.9zM96 353.9l-9.3 9.3c-.9 .9-1.6 2.1-2 3.4l-25.3 86 86-25.3c1.3-.4 2.5-1.1 3.4-2l9.3-9.3H112c-8.8 0-16-7.2-16-16V353.9zM453.3 19.3l39.4 39.4c25 25 25 65.5 0 90.5l-14.5 14.5-22.6 22.6-11.3 11.3-33.9-33.9-62.1-62.1L314.3 67.7l11.3-11.3 22.6-22.6 14.5-14.5c25-25 65.5-25 90.5 0z"/></svg></span>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="mdbook-search-wrapper" class="hidden">
+                    <form id="mdbook-searchbar-outer" class="searchbar-outer">
+                        <div class="search-wrapper">
+                            <input type="search" id="mdbook-searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="mdbook-searchresults-outer" aria-describedby="searchresults-header">
+                            <div class="spinner-wrapper">
+                                <span class=fa-svg id="fa-spin"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M304 48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zm0 416c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM48 304c26.5 0 48-21.5 48-48s-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48zm464-48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM142.9 437c18.7-18.7 18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zm0-294.2c18.7-18.7 18.7-49.1 0-67.9S93.7 56.2 75 75s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zM369.1 437c18.7 18.7 49.1 18.7 67.9 0s18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9z"/></svg></span>
+                            </div>
+                        </div>
+                    </form>
+                    <div id="mdbook-searchresults-outer" class="searchresults-outer hidden">
+                        <div id="mdbook-searchresults-header" class="searchresults-header"></div>
+                        <ul id="mdbook-searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('mdbook-sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('mdbook-sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#mdbook-sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="mdbook-content" class="content">
+                    <main>
+                        <h1 id="exo把多台-mac-拼成一台-ai-集群事件溯源--mlx-分布式"><a class="header" href="#exo把多台-mac-拼成一台-ai-集群事件溯源--mlx-分布式">exo：把多台 Mac 拼成一台 AI 集群（事件溯源 + MLX 分布式）</a></h1>
+<blockquote>
+<p><strong>页面基线（2026-11-30 调研）</strong>：本地 clone 在 <code>.repos/exo</code>，<code>main@a60b956</code>（2026-11-06，“Serve requests without the master”），<code>git describe</code> = <code>v1.0.71-217</code>，即 v1.0.71 之后还有 217 个提交；源码版本 <code>0.3.70</code>（<code>pyproject.toml</code>），App 版本 <code>1.0.71</code>。正文提到“文档说 X、代码是 Y“的地方都单独标注——这个仓库的 README 与 <code>docs/api.md</code> 落后于主干（详见 §11）。</p>
+</blockquote>
+<h2 id="tldr十条结论"><a class="header" href="#tldr十条结论">TL;DR：十条结论</a></h2>
+<ol>
+<li><strong>定位</strong>：把同一局域网内的多台 Apple Silicon Mac 自动组成集群，跑单台放不下的模型；对外暴露一个兼容 OpenAI / Claude / Responses / Ollama 的 API（<code>http://localhost:52415</code>），并自带拓扑视图与聊天面板。</li>
+<li><strong>它不是“分布式训练框架“，而是“推理集群 + 设备管理 + 桌面产品“</strong>：macOS 菜单栏 App、Sparkle 自动更新、签名公证 DMG、Homebrew cask、系统级 Thunderbolt 网络配置，构成了相当完整的交付链。</li>
+<li><strong>技术栈</strong>：Python 3.13 + FastAPI + <strong>MLX / MLX distributed</strong>；Rust（pyo3）负责 zenoh 传输与成员状态机；真正的推理跑在<strong>独立 runner 子进程</strong>里。</li>
+<li><strong>控制面是单 Master + 事件溯源</strong>：Worker/API 产生本地事件，Master 排全局序号并广播，所有节点对同一条事件流做纯函数 <code>apply()</code>。没有 WAL，只有 <strong>10,000 条内存回放窗口 + 全量 <code>StateSnapshot</code></strong>。</li>
+<li><strong>选主不是经典 Bully</strong>，而是“广播资历 → 各自取 max“：rank = <code>(seniority, commands_seen, node_id)</code>，一轮 3s；Master 静默 30s 触发重选。</li>
+<li><strong>成员三态 Alive/Suspect/Gone</strong>（外加本地 Resuming）：丢失节点约 <strong>40–42s</strong> 判 Gone；多数派/半数/少数派三种 quorum 读决定 Master“能不能移除它“，两节点分裂要等 <strong>5 分钟</strong>才放弃。</li>
+<li><strong>最新架构变动（2026-11-06，wire v7）：请求不再进事件日志</strong>。API 节点把请求直接 HTTP 流式发给“运行该模型的输出设备“，输出设备再分发给每个 rank；Master <strong>只负责放置</strong>。动机是“Master 冻结/死亡/换主/追赶快照不再中断聊天“。</li>
+<li><strong>放置引擎在“设备拓扑环“上做</strong>：候选 = 简单环，过滤内存/分片/后端/RDMA，取最短环，按“已下载进度 + 空闲内存“打分。<strong>代码里没有延迟/带宽度量</strong>——这与 README 宣称的 “topology-aware, takes latency/bandwidth into account” 不符。</li>
+<li><strong>并行方式</strong>：Pipeline（按层切）、Tensor（层内切，要求 <code>hidden_size</code>/KV 头整除，官方口径 2 机 1.8×、4 机 3.2×）、CFG（图像正负提示）；通信后端 Ring（TCP）或 JACCL（RDMA over Thunderbolt 5，要求<strong>任意两台都有 RDMA</strong>）。</li>
+<li><strong>成熟度分层明显</strong>：macOS App、四套 API 兼容层、下载器、testkit 故障注入是生产级；Linux GPU、图像生成、P/D 分离、RDMA 属实验或“专家可用“；三重版本闸门（namespace + wire version + build）让混版集群<strong>完全不可用</strong>。</li>
+</ol>
+<h2 id="1-项目画像"><a class="header" href="#1-项目画像">1. 项目画像</a></h2>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>项</th><th>事实（2026-11-30）</th></tr>
+</thead>
+<tbody>
+<tr><td>仓库</td><td><code>exo-explore/exo</code>，2024-06-24 创建，“Run frontier AI locally”</td></tr>
+<tr><td>热度</td><td><strong>48,655 stars、3,636 forks</strong>、474 open issues+PRs（209 issues + 265 PRs）</td></tr>
+<tr><td>规模</td><td>401 commits、33 位贡献者、Python ~10.8 万行、Rust ~6.2k 行、Swift App 72 个文件</td></tr>
+<tr><td>许可</td><td>Apache-2.0</td></tr>
+<tr><td>主语言</td><td>Python 3.13（<code>requires-python = "==3.13.*"</code>）</td></tr>
+<tr><td>团队</td><td>exo labs（X <a href="https://x.com/exolabs">@exolabs</a>），主要作者 Alex Cheema</td></tr>
+<tr><td>分发</td><td>macOS App（<code>assets.exolabs.net/EXO-latest.dmg</code>）、Homebrew cask、源码（uv + node + rust + nix）</td></tr>
+<tr><td>支撑硬件</td><td>macOS Tier 1：M3 Ultra / M4 Pro / M4 Max / M5；Linux 仅 CPU</td></tr>
+</tbody>
+</table>
+</div>
+<p><strong>版本时间线</strong>（GitHub Releases，均为 App 版本）：</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>版本</th><th>日期</th><th>主题</th></tr>
+</thead>
+<tbody>
+<tr><td>v1.0.64</td><td>2026-01-23</td><td>GLM-4.7-Flash、无 IP 的 RDMA 发现、OpenAI tool calling</td></tr>
+<tr><td>v1.0.65</td><td>2026-01-24</td><td>RDMA/长跑集群稳定性</td></tr>
+<tr><td>v1.0.66</td><td>2026-01-26</td><td>RDMA+TP 卡 LOADING 回归修复、逐层加载</td></tr>
+<tr><td>v1.0.67</td><td>2026-01-28</td><td>Kimi-K2.5、MiniMax M2.1 张量切分</td></tr>
+<tr><td>v1.0.68</td><td>2026-02-25</td><td>自定义 HF 模型、Claude Messages API、多个新模型</td></tr>
+<tr><td>v1.0.69</td><td>2026-03-27</td><td><strong>连续批处理默认开启</strong>、Qwen3.5、M5 Pro/Max、<code>/v1/cancel</code></td></tr>
+<tr><td>v1.0.70</td><td>2026-04-17</td><td><strong>多模态</strong>、Gemma4/Qwen3.6、Flash Attention（峰值内存降 3-6×）</td></tr>
+<tr><td>v1.0.71</td><td>2026-04-23</td><td>Kimi K2.6、采样默认值、JACCL <code>all_sum</code> 修复</td></tr>
+</tbody>
+</table>
+</div>
+<p><strong>一个值得注意的节奏问题</strong>：GitHub Releases 停在 <strong>2026-04-23</strong>，但 <code>main</code> 上此后仍有 <strong>217 个提交</strong>（到 2026-11-06），包括 deployments/reconciler、membership 重构、wire v7、无 Master 数据面。按提交时间统计最近 400 个提交：2026-02 52、03 73、04 69、05 29、<strong>06–09 几乎停摆（4+0+1+0）</strong>、10 月 108、11 月 64。也就是说：<strong>发版与主干开发脱节，且中间有过一个明显的停顿期，随后是一轮大重构</strong>。写文章时若引用 README 的 <code>1.0.71</code>，那是 4 月的包。</p>
+<h2 id="2-节点结构与进程模型"><a class="header" href="#2-节点结构与进程模型">2. 节点结构与进程模型</a></h2>
+<p>一个进程 = 一个节点，<code>Node.create()</code> 装配以下组件（<code>src/exo/main.py:78-235</code>）：</p>
+<pre class="mermaid">flowchart TD
+  API["API (FastAPI :52415)"] --&gt;|"POST /_exo/serve (NDJSON)"| OUT["输出设备 rank0"]
+  OUT --&gt;|"本地通道"| R0["runner rank0"]
+  OUT --&gt;|"/_exo/deliver"| R1["runner rank1"]
+  API --&gt;|"集群命令"| M["Master（选主产生）"]
+  M --&gt;|"全局序号事件"| EV["事件流 (zenoh pub/sub)"]
+  EV --&gt; W["Worker"]
+  EV --&gt; API
+  W --&gt;|"拉起/监控"| R0
+</pre>
+
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>组件</th><th>职责</th><th>实现位置</th></tr>
+</thead>
+<tbody>
+<tr><td><code>Router</code></td><td>zenoh 传输，Rust 绑定</td><td><code>rust/networking/</code>、<code>routing/router.py</code></td></tr>
+<tr><td><code>EventRouter</code></td><td>事件排序、缺口 NACK、快照替换</td><td><code>routing/event_router.py</code></td></tr>
+<tr><td><code>Membership</code></td><td>最近一次报告的缓存（<strong>不是</strong>复制状态）</td><td><code>routing/membership.py</code> + <code>rust/networking/src/membership.rs</code></td></tr>
+<tr><td><code>ServingReachability</code></td><td>数据面可达性判断</td><td><code>routing/membership.py</code>、<code>shared/serving.py</code></td></tr>
+<tr><td><code>Worker</code></td><td>下载模型、拉 runner、执行 plan</td><td><code>worker/main.py</code>、<code>worker/plan.py</code></td></tr>
+<tr><td><code>Master</code></td><td>校验命令、排全局事件、放置实例</td><td><code>master/main.py</code></td></tr>
+<tr><td><code>Election</code></td><td>每节点都参与选主</td><td><code>shared/election.py</code></td></tr>
+<tr><td><code>API</code></td><td>四套兼容 API + 控制台 + 集群内部路由</td><td><code>api/main.py</code>、<code>api/cluster_routes.py</code></td></tr>
+<tr><td>Runner</td><td>子进程，一进程一个 rank，跑 MLX</td><td><code>worker/runner/</code></td></tr>
+</tbody>
+</table>
+</div>
+<p><strong>端口</strong>：API 与 Dashboard 同在 <code>52415</code>（<code>--api-port</code> 可改），集群内部路由 <code>/_exo/*</code> 也在同一端口但<strong>只允许成员调用</strong>（按来源 IP 判断，否则 403）。发现用 UDP：组播 <code>ff12::e0a1:de89</code>，TCP 52414 / UDP 52413。</p>
+<p><strong>Runner 为什么必须是独立进程</strong>（<code>worker/runner/supervisor.py:317-345</code>）：① MLX distributed 的 <code>init</code> 在原生代码里持 GIL 阻塞等其它 rank，放线程会把 ack 和状态一起卡死；② <code>MLX_RANK</code>/<code>MLX_HOSTFILE</code>/<code>MLX_IBV_DEVICES</code> 是<strong>进程级</strong>环境变量，一个进程只能是一个 rank；③ 崩溃/OOM 隔离；④ <code>exit_with_parent</code> 保证节点被 <code>kill -9</code> 后 runner 不会变成孤儿继续占显存。</p>
+<h2 id="3-事件溯源单-master-的全序日志"><a class="header" href="#3-事件溯源单-master-的全序日志">3. 事件溯源：单 Master 的全序日志</a></h2>
+<h3 id="31-语义"><a class="header" href="#31-语义">3.1 语义</a></h3>
+<ul>
+<li><code>State</code> 是 <code>frozen=True</code> 的 Pydantic 模型；<code>apply()</code> 先断言序号连续，再 <code>model_copy(update={last_event_applied_idx})</code>；<code>event_apply</code> 是纯 <code>match</code> 分发（<code>shared/apply.py:94-183</code>）。</li>
+<li><strong>两层编号</strong>：每个发送方（Worker/API/DownloadCoordinator）在 <code>EventRouter</code> 注册时拿一个 <code>SystemId</code>，本地事件按 origin 从 0 编号 <code>origin_idx</code>；Master 用 <code>MultiSourceBuffer</code> 按 origin 收齐连续段后，赋<strong>全局 idx</strong> = <code>state.last_event_applied_idx + 1</code>（<code>master/main.py:638-669</code>）。</li>
+<li><strong>Master 编号即广播</strong>：对每个事件 apply 到本地 state，<strong>全部成功才一次性提交</strong>并逐条发送（发送不 await 是硬要求，否则会阻塞事件循环）。</li>
+<li><strong>at-least-once</strong>：发送方 5s 内没看到自己的事件被 Master 播回就重发；接收方按 idx/event_id 去重。缺口用 <code>RequestEventLog(since_idx)</code> NACK 补，乱序进 <code>OrderedBuffer</code>。</li>
+<li>节点只认<strong>当前 Master 的 session</strong> 发的事件，其余直接丢弃。</li>
+</ul>
+<h3 id="32-追赶10k-窗口--全量快照"><a class="header" href="#32-追赶10k-窗口--全量快照">3.2 追赶：10k 窗口 + 全量快照</a></h3>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>参数</th><th>值</th><th>含义</th></tr>
+</thead>
+<tbody>
+<tr><td><code>REPLAYABLE_EVENTS</code></td><td>10,000</td><td>Master 内存 deque 只留最近这么多条</td></tr>
+<tr><td><code>REPLAY_BATCH_SIZE</code></td><td>1,000</td><td>单次回放上限</td></tr>
+<tr><td><code>StateSnapshot</code></td><td>整个 State</td><td>instances/runners/tasks/downloads/topology/画像/deployments/<code>last_event_applied_idx</code></td></tr>
+</tbody>
+</table>
+</div>
+<p>请求的 <code>since_idx</code> 早于窗口起点，或显式要快照 → 直接发全量快照。接收端先 <code>skip_to(snapshot_idx+1)</code>，再 drain 缓冲事件。</p>
+<p><strong>没有 WAL</strong>：<code>DiskEventLog</code> 只被测试引用，生产代码会删除旧事件日志目录；唯一持久化是每节点的 <code>deployments.json</code> + 墓碑，新 Master 靠 <code>AnnounceDeployments</code> 合并。</p>
+<h3 id="33-索引到底解决什么"><a class="header" href="#33-索引到底解决什么">3.3 “索引“到底解决什么</a></h3>
+<p><code>IndexedEvent(idx, event)</code> 给事件一个<strong>全局稠密序号</strong>，用于：apply 顺序断言、缺口检测/NACK、快照切断点、回放边界。<code>EventId</code> 本身是随机 UUID，不能排序。</p>
+<blockquote>
+<p><strong>关键事实（也是 v7 改动的核心）</strong>：推理请求<strong>不在</strong>事件里。当前 <code>events.py</code> 只剩节点/实例/任务/部署/拓扑类事件；<code>TaskCreated</code> 只承载 worker 自己 plan 出的 <code>CreateRunner/LoadModel/Shutdown</code>；token/chunk 只走 runner→supervisor 的进程内通道。</p>
+</blockquote>
+<h2 id="4-选主与成员管理"><a class="header" href="#4-选主与成员管理">4. 选主与成员管理</a></h2>
+<h3 id="41-选主资历广播--取-max"><a class="header" href="#41-选主资历广播--取-max">4.1 选主：资历广播 + 取 max</a></h3>
+<ul>
+<li>每轮：<code>_campaign</code> 广播自己的 <code>ElectionMessage</code>，等 <code>DEFAULT_ELECTION_TIMEOUT = 3s</code>，然后 <code>choose_master(candidates)</code> 取最大 rank。</li>
+<li>rank = <code>(seniority, commands_seen, node_id)</code>：<code>seniority</code> 当选后变为“本轮候选人数“，<code>--force-master</code> 直接给 <code>1e6</code>；<code>commands_seen</code> 是“跟得多近“的代理。</li>
+<li>触发：成员 <code>became_alive/left_alive</code>、Master 静默 &gt; <code>MASTER_SILENCE_TIMEOUT = 30s</code>、收到别的 Master 心跳且 rank 不低于自己、启动时初始 campaign。</li>
+<li>防抖：若本轮多数候选仍在 follow 一个在场的 Master，则它留任（避免睡醒的高资历老 Master 再翻一次）；心跳类触发有 15s→300s 指数退避。</li>
+<li><strong>选主期间推理不受影响</strong>（请求已不走 Master），但<strong>集群变更命令会被暂停</strong>；新 Master 的 state 可能落后，期间新请求可能 503。</li>
+</ul>
+<blockquote>
+<p>代码注释腐化：<code>choose_master</code> 的 docstring 仍写“换 master 会停掉所有实例、所有请求失败“，与现在 carry-over 的实现矛盾。</p>
+</blockquote>
+<h3 id="42-成员三态与-quorum"><a class="header" href="#42-成员三态与-quorum">4.2 成员三态与 quorum</a></h3>
+<p>状态：<code>Alive / Suspect / Gone</code>，以及只属于本节点的 <code>Resuming</code>（大休眠醒来时用）。非 Alive 的原因：<code>Disconnected</code>（连接断/探活无应答）、<code>Left</code>（主动退出）、<code>Wedged</code>（传输在、exo 不汇报）。</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>定时器</th><th>值</th><th>作用</th></tr>
+</thead>
+<tbody>
+<tr><td><code>TICK</code></td><td>1s</td><td>成员检查周期</td></tr>
+<tr><td><code>LEASE</code></td><td>10s</td><td>存活租约</td></tr>
+<tr><td><code>PROBE_TIMEOUT</code></td><td>2s</td><td>主动探活</td></tr>
+<tr><td><code>GRACE</code></td><td>30s（12+6+12）</td><td>Suspect → Gone</td></tr>
+<tr><td><code>WEDGE_TIMEOUT</code></td><td>30s</td><td>传输在但不汇报 → Wedged</td></tr>
+<tr><td><code>SPLIT_HOLD</code> / <code>FORGET_AFTER</code></td><td>5 min</td><td>Gone 后何时不再计入 quorum</td></tr>
+</tbody>
+</table>
+</div>
+<p>丢失节点约 <strong>40–42s</strong> 判 Gone。Master <strong>只在 Majority 读时移除 Gone 节点</strong>：</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>quorum 读</th><th>Master 行为</th></tr>
+</thead>
+<tbody>
+<tr><td>Majority</td><td>移除节点 + 删除其实例</td></tr>
+<tr><td>Half（两节点走一个 / 偶数分裂）</td><td>删实例但保留节点，等 <code>SPLIT_HOLD</code> 后不再计数</td></tr>
+<tr><td>Minority</td><td>什么都不做（“被切断的多半是自己”），<code>FORGET_AFTER</code> 后对方不再计数</td></tr>
+</tbody>
+</table>
+</div>
+<p>这套设计明显是被真实故障打磨出来的（提交里有大量“Mac 睡 40s 后模型被抢走““偶数分裂自封 majority”“Wedged 节点反复被移除“的修复），细节质量很高。</p>
+<h2 id="5-数据面请求绕过-master"><a class="header" href="#5-数据面请求绕过-master">5. 数据面：请求绕过 Master</a></h2>
+<h3 id="51-新路径wire-v72026-11-06"><a class="header" href="#51-新路径wire-v72026-11-06">5.1 新路径（wire v7，2026-11-06）</a></h3>
+<ol>
+<li><strong>API 节点在自己的 state 上选实例</strong>：ready、非 prefill-only、本节点可达全部节点、有 output node 地址。</li>
+<li>API 向 <strong>output node</strong>（文本 = rank0，图像 = 最后一级 pipeline / CFG 组 0）发 <code>POST /_exo/serve</code>，响应是 <strong>NDJSON 帧流</strong>；同机则进程内直调 <code>ServingHost.serve</code>。</li>
+<li>output node 把 task 分发给<strong>每个 rank</strong>：本地 runner 直接 <code>start_task</code>，远端 <code>POST /_exo/deliver</code>；<strong>全部收齐才回 <code>Accepted</code></strong>，之后逐行回 chunk（无输出就发空行心跳）。</li>
+<li><strong>取消 = 关流</strong>：<code>finally</code> 给每个 rank 发“task + cancelled“，直到每个 rank 收下或回 <code>409 x-exo-no-ready-runner</code>；30s 收不下就 fail 本地 runner，重启该实例所有 runner。</li>
+<li><code>/_exo/*</code> 只允许集群成员调用（来源 IP 属于 state 节点或 loopback），否则 403。</li>
+</ol>
+<h3 id="52-为什么改"><a class="header" href="#52-为什么改">5.2 为什么改</a></h3>
+<p>提交说明写得很直白：<em>“master 只做 placement；请求、token、输入都不进日志，所以 master 冻结、死亡、换主、或从快照追赶，都不再终止聊天。”</em> 这是对“把请求塞进全序日志“这一经典错误的反省——事件溯源适合集群元数据，不适合每 token 的数据面。</p>
+<h3 id="53-代价与实测"><a class="header" href="#53-代价与实测">5.3 代价与实测</a></h3>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>项</th><th>结果</th></tr>
+</thead>
+<tbody>
+<tr><td>4 路并发、两设备实例</td><td>pipeline <strong>快 18–20%</strong>；TP over RDMA <strong>快 2–8%</strong>；TP over TCP <strong>慢约 10%</strong></td></tr>
+<tr><td>Master 冻结/杀死/退出</td><td>聊天继续（旧架构会断）</td></tr>
+<tr><td>API 与 output 之间断链</td><td>聊天结束（旧架构经 Master，能绕）</td></tr>
+<tr><td>实例内某设备暂停</td><td>超过 lease+probe 约 <strong>10–12s</strong> 结束（旧架构 15–16s）</td></tr>
+<tr><td>兼容性</td><td>所有设备必须同一 <code>--api-port</code>；跑模型的设备即使 <code>--no-api</code> 也要绑 API 端口</td></tr>
+<tr><td>代价</td><td>请求不进日志 ⇒ <strong>没有审计、没有重放</strong>；<code>GET /events</code> 只有 10k 条内存事件</td></tr>
+<tr><td>图像</td><td>rank 之间不保证顺序，<strong>同一实例的图像请求串行</strong></td></tr>
+</tbody>
+</table>
+</div>
+<h2 id="6-放置拓扑环上的最短可行--已下载优先"><a class="header" href="#6-放置拓扑环上的最短可行--已下载优先">6. 放置：拓扑环上的“最短可行 + 已下载优先“</a></h2>
+<h3 id="61-算法"><a class="header" href="#61-算法">6.1 算法</a></h3>
+<p><code>GET /instance/previews</code> 会把 <code>sharding ∈ {Pipeline, Tensor}</code> × <code>instance_meta ∈ {MlxRing, MlxJaccl}</code> × <code>min_nodes = 1..N</code> 全试一遍，失败的组合也作为带 <code>error</code> 的候选返回。<code>place_instance</code> 的过滤顺序（<code>master/placement.py:298-491</code>）：</p>
+<ol>
+<li><code>allowed_nodes</code> / <code>min_nodes</code> / <code>required_nodes</code>（pinned 节点集合）。</li>
+<li><strong>内存</strong>：<code>Σ ram_available ≥ resident_size</code>（<code>resident_size = memory_size or storage_size</code>）。</li>
+<li><strong>分片合法性</strong>：Tensor 见下；Pipeline 家族禁用规则。</li>
+<li><strong>取最短环</strong>：<code>get_smallest_cycles</code>。</li>
+<li><strong>后端</strong>：<code>INSTANCE_META_BACKENDS[meta] ∩ model.backends</code>，且环上每个节点都支持。</li>
+<li><strong>RDMA</strong>：环内每条邻接边都有 RDMA，且所有节点 <code>rdma_ctl.enabled</code>。</li>
+<li><strong>叶子偏好</strong>：存在含叶子节点的环时只在这些环里选，把内部节点留给后续放置。</li>
+<li><strong>打分（字典序最大）</strong>：</li>
+</ol>
+<pre><code class="language-text">score(cycle) = ( Σ download_fraction(node, model),   Σ ram_available(node) )
+download_fraction: Completed=1.0; Ongoing/Pending=downloaded/total; Failed=0.0
+</code></pre>
+<p>即“模型在这组机器上已经下得越多越好，其次空闲内存越多越好“。<strong>下载进度不是硬过滤</strong>（只有 reconciler 重建时用“已有文件“排除会触发新下载的节点）。</p>
+<p>两个必须知道的语义：</p>
+<ul>
+<li>候选只来自<strong>简单环</strong>（<code>topology.get_cycles()</code>），不是路径；双向链路会产生大量 2 环。树/菊花链因此只能形成 1–2 节点实例。</li>
+<li>单节点会被强制改成 <code>MlxRing + Pipeline</code>——<strong>一台机器永远不用 Tensor/JACCL</strong>。</li>
+</ul>
+<h3 id="62-三种并行"><a class="header" href="#62-三种并行">6.2 三种并行</a></h3>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th></th><th>切什么</th><th>硬约束</th></tr>
+</thead>
+<tbody>
+<tr><td>Pipeline</td><td>连续层区间，按各节点内存比例分配（最大余数法）</td><td>每节点 ≥1 层；<code>n_layers ≥ 节点数</code>；部分家族禁用多机（Gemma 4、DeepSeek V3.1-8bit）</td></tr>
+<tr><td>Tensor</td><td>层内矩阵：q/k/v/gate/up 按列，o/down 按行</td><td><code>hidden_size % N == 0</code>；KV 头 <code>% N == 0</code>（家族可声明不切）；家族 <code>tensor_parallel_divides</code>；<strong>每节点</strong>都要装下 <code>resident // N</code>；卡片 <code>supports_tensor</code></td></tr>
+<tr><td>CFG</td><td>两条完整 pipeline：正/负提示各一条</td><td><code>uses_cfg</code>；<code>world_size ≥ 2</code> 且为偶数；仅图像</td></tr>
+</tbody>
+</table>
+</div>
+<p>Tensor 的整除条件被家族进一步收紧（如 DeepSeek V4 要求节点数整除 8）；代码自己注释“这个条件不够正确，只是够用“。</p>
+<h3 id="63-通信后端"><a class="header" href="#63-通信后端">6.3 通信后端</a></h3>
+<ul>
+<li><strong>MlxRing（TCP）</strong>：放置时选随机端口，每 rank 写一个 host 列表（自己 <code>0.0.0.0:port</code>，左右邻居真实 IP，非邻居填 <code>198.51.100.1:0</code> 占位），runner 写临时 JSON 并 <code>init(backend="ring", strict=True)</code>。接口优先级 <code>thunderbolt &gt; maybe_ethernet &gt; ethernet &gt; wifi</code>。</li>
+<li><strong>MlxJaccl（RDMA over TB5）</strong>：<code>matrix[i][j]</code> 存 i→j 的 RDMA 接口名，<strong>任意 i≠j 都必须有 RDMA 连接</strong>，否则直接抛 “requires all-to-all RDMA”；rank0 兼 coordinator。RDMA 实例默认开 <code>MLX_METAL_FAST_SYNCH</code>。</li>
+<li><strong>集合通信</strong>：Pipeline 在层边界 <code>send</code> 隐藏状态（可带 top-k），decode 每步 <code>all_gather</code> logits 后各 rank 用相同 logits 采样；控制面用 <code>all_sum</code> 做 barrier、取消协商、任务顺序对齐（避免各 rank 入队顺序不同导致 TP 死锁）；Tensor 由 <code>shard_linear</code> 内部做 all-reduce/all-gather。</li>
+<li><strong>默认是 Ring，不是 RDMA</strong>：<code>instance_meta</code> 默认 <code>MlxRing</code>，要显式选 JACCL；只有部署重建时 RDMA 不可用才自动回退 Ring。</li>
+</ul>
+<h3 id="64-内存模型只算权重"><a class="header" href="#64-内存模型只算权重">6.4 内存模型：只算权重</a></h3>
+<ul>
+<li>每节点 shard：Pipeline <code>resident × 层数比例</code>；Tensor <code>resident // world_size</code>。</li>
+<li>可用内存 = <code>min(ram_available, gpu_working_set)</code>，后者约 75% RAM——这是事实上的 headroom，<strong>没有额外系数</strong>。</li>
+<li>未加载完的 runner 按“尚未加载的层“预占内存，避免两个并发 launch 挤进同一块。</li>
+<li><strong>没有 KV cache / 激活 / 临时 buffer 的建模</strong>；长上下文、大 batch 仍可能 OOM。</li>
+</ul>
+<h2 id="7-推理执行"><a class="header" href="#7-推理执行">7. 推理执行</a></h2>
+<ul>
+<li><strong>权重加载</strong>：每台参与节点都下载<strong>完整 checkpoint</strong>（不按层裁剪），Pipeline 各节点只物化自己的层（<code>layers[start:end]</code>），首/末层套通信 wrapper，逐层 <code>mx.eval</code> + <code>clear_cache</code> 并上报进度；Tensor 在每层替换线性层（<code>shard_linear</code>）并改 <code>n_heads/n_kv_heads</code>。embed/lm_head/norm <strong>不切</strong>，每个 rank 都保留。</li>
+<li><strong>Continuous batching（v1.0.69 起默认）</strong>：包 mlx-lm <code>BatchGenerator</code>，但 prefill 自己先整段做完，再把最后 2 个 token 连同 cache 插进 batch；新请求在 decode 步之间插入，单实例并发上限 <code>EXO_MAX_CONCURRENT_REQUESTS = 8</code>。取消不是移除，而是置 <code>max_tokens=0</code> 让它当步正常结束（避免 pipeline 死锁）。</li>
+<li><strong>Prefix cache</strong>：每 rank 独立 <code>KVPrefixCache</code>，按最长公共前缀匹配；SSM 模型回退到最近 snapshot；LRU 上限 <strong>64 条 / 总 RAM 10% / 实际占用超 70–85%</strong>（阈值随机器内存选）；只有前缀 ≥1000 token 且命中率 ≥0.5 才更新原 entry。27B hybrid 一条 entry ≈150MB，历史上 300 条后速度掉到 1/3。</li>
+<li><strong>Prefill chunking / pipeline 重叠</strong>：普通 prefill 以 4096 token 为 chunk；pipeline 且 prompt ≥4096 时用 <code>pipeline_parallel_prefill</code>（前导/尾部 dummy 迭代填流水，chunk 缩小到 <code>4096/min(4,W)</code>），PR 口径 <strong>最高 1.98× prefill 加速</strong>（2 节点）。</li>
+<li><strong>没有投机解码</strong>（无 draft model / MTP 路径）。</li>
+<li><strong>P/D 分离是实验特性</strong>：<code>ENABLE_DISAGGREGATION=true</code> + 请求带 <code>prefill_endpoint</code> 时把 prefill 发到远端，KV 按 chunk 流回；Dashboard 的 <code>/advanced</code> 页面就是给这个用的。</li>
+<li><strong>模型面</strong>：17 个家族目录、158 张推理模型卡 + 18 张图像卡；自定义 HuggingFace 模型走 <code>POST /models/add</code>（读 config/index 推层数/hidden/KV 头），<code>trust_remote_code</code> 默认关闭。</li>
+</ul>
+<h2 id="8-对外-api-与产品形态"><a class="header" href="#8-对外-api-与产品形态">8. 对外 API 与产品形态</a></h2>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>组</th><th>端点（节选）</th></tr>
+</thead>
+<tbody>
+<tr><td>OpenAI 兼容</td><td><code>POST /v1/chat/completions</code>、<code>GET /v1/models</code></td></tr>
+<tr><td>Claude</td><td><code>POST /v1/messages</code></td></tr>
+<tr><td>OpenAI Responses</td><td><code>POST /v1/responses</code></td></tr>
+<tr><td>Ollama</td><td><code>/ollama/api/chat</code>、<code>/generate</code>、<code>/tags</code>、<code>/show</code>、<code>/ps</code></td></tr>
+<tr><td>实例生命周期</td><td><code>GET /instance/previews</code>、<code>POST /instance</code>、<code>POST /place_instance</code>、<code>GET /instance/await</code>（SSE）、<code>DELETE /instance/{id}</code>、<code>POST /deployments/{id}/resume</code></td></tr>
+<tr><td>模型</td><td><code>GET /models</code>、<code>POST /models/add</code>、<code>GET /models/search</code></td></tr>
+<tr><td>集群</td><td><code>/state</code>、<code>/membership</code>、<code>/events</code>、<code>/v1/devices-on-other-versions</code>、<code>/node_id</code></td></tr>
+<tr><td>下载/图像/bench</td><td><code>/download/*</code>、<code>/v1/images/*</code>、<code>/bench/chat/completions</code></td></tr>
+</tbody>
+</table>
+</div>
+<ul>
+<li><strong>四套 API 共用一套内部类型</strong> <code>TextGenerationTaskParams</code>：除 <code>input</code>（给引擎的角色+文本）外还保留 <code>chat_template_messages</code>，让四套协议共用同一份 chat template 渲染路径。tool calling 统一折成 OpenAI <code>tools</code> 形状；Claude <code>tool_use/tool_result</code>、Responses <code>function_call/function_call_output</code>、Ollama 字段各自映射。reasoning 用 <code>ReasoningDialect</code> 决定多轮是否回传历史思考。</li>
+<li><strong>实例生命周期</strong>：previews → 选一个 → <code>POST /instance</code> → <code>GET /instance/await</code>（SSE，每 0.1s 轮询本节点 state，直到该 model 出现实例，<strong>不保证模型已加载完</strong>）→ 推理 → <code>DELETE</code>。请求本身会等到实例出现在 state（命令超时 46s = 30+5+2×3+5），模型 readiness 另等最多 30s。</li>
+<li><strong>下载器</strong>是代码里最扎实的部分之一：pin 到具体 commit、写 <code>manifest.json</code>、每文件 <code>.partial</code> <strong>边写边算 hash</strong>（sha256 或 git blob sha1）、并发 8 个文件、小文件优先、断点续传、429 遵守 <code>Retry-After</code>、60s 无数据断连重试、30min 无进展放弃、多目录按剩余空间选、只读目录永不写删、离线模式只认完整下载。</li>
+<li><strong>前端</strong>：SvelteKit 2 + Svelte 5 runes + Tailwind 4，hash 路由；页面为拓扑视图/聊天、下载、集成（Claude Code/opencode/codex/OpenClaw/Pi/Open WebUI 配置片段）、traces、advanced（P/D）；<code>/state</code> 每 1s 轮询。</li>
+<li><strong>macOS App</strong>：菜单栏常驻，内嵌运行时子进程，注入 <code>EXO_BUILD_ID</code>/<code>HF_TOKEN</code>(Keychain)/<code>EXO_*</code>；发布走 Sparkle（<code>assets.exolabs.net/appcast.xml</code>，每小时检查）。<strong>为什么要系统级网络配置</strong>：多台 Mac 用 Thunderbolt 直连时 macOS 默认桥成 <code>bridge0</code>，3 台以上环形接线会广播风暴，且 RDMA 需要每个 TB 口独立链路；所以 App 安装 root LaunchDaemon <code>io.exo.networksetup</code>，拆桥、建 <code>exo</code> 网络位置、给每个口独立 DHCP，并每约 30 分钟保活。代价是<strong>这个网络位置下用户自定义的固定 IP/DNS/代理会失效</strong>。</li>
+<li><strong>版本闸门</strong>：发现报文里带 8 字节 = <code>blake3(namespace)[0:3] + wire_version + blake3(build_id)[0:3]</code>，三者全等才连接。<code>build_id</code> = <code>EXO_BUILD_ID</code>（App）或 <code>exo 0.3.70, mlx X, mlx-lm Y</code>（源码）。所以 App 与同版本源码也不互连；Mac 与 Linux 因 MLX 构建不同永久不互连；<strong>滚动升级不可能</strong>，必须整集群一起换。<code>GET /v1/devices-on-other-versions</code> 专门告诉你“看得见但连不上的设备是哪种原因“。</li>
+</ul>
+<h2 id="9-与-mesh-llm-对比"><a class="header" href="#9-与-mesh-llm-对比">9. 与 Mesh LLM 对比</a></h2>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>维度</th><th>exo</th><th>Mesh LLM</th></tr>
+</thead>
+<tbody>
+<tr><td>语言/栈</td><td>Python 3.13 + FastAPI + MLX；Rust 做传输</td><td>Rust（host）+ Skippy/llama.cpp 推理</td></tr>
+<tr><td>控制面</td><td><strong>单 Master + 事件溯源</strong>（请求已移出日志）</td><td><strong>gossip，无 master</strong></td></tr>
+<tr><td>协调风格</td><td>全局全序、选主、quorum 读</td><td>最终一致、成员广播、本地排序</td></tr>
+<tr><td>切分</td><td><strong>Tensor + Pipeline + CFG</strong></td><td><strong>仅 Pipeline</strong>（连续层 + 层包 GGUF）</td></tr>
+<tr><td>通信</td><td>zenoh pub/sub + MLX Ring/JACCL(RDMA TB5)</td><td>iroh/QUIC + 自定义 stage transport</td></tr>
+<tr><td>平台</td><td>macOS Apple Silicon 一等；Linux 仅 CPU</td><td>macOS/Linux/Windows × CUDA/ROCm/Vulkan/Metal/CPU</td></tr>
+<tr><td>模型产物</td><td>每节点完整 MLX 权重（按层物化）</td><td>层包 GGUF 分片（每节点只下自己那段）</td></tr>
+<tr><td>发现</td><td>自建 UDP 组播（同网段）</td><td>Nostr 公网 + invite token + mDNS</td></tr>
+<tr><td>身份/信任</td><td>局域网内互信，无准入</td><td>节点身份 + admission policy + release attestation</td></tr>
+<tr><td>计费</td><td>无</td><td>Lightning 插件（实验）</td></tr>
+<tr><td>对外形态</td><td>macOS App + Dashboard</td><td>CLI + Web 控制台 + 插件 + SDK</td></tr>
+<tr><td>网络范围</td><td>局域网（TB5 优先）</td><td>局域网到公网网格</td></tr>
+<tr><td>性能叙事</td><td>加机器<strong>变快</strong>（TP 1.8×/3.2×，RDMA 降延迟）</td><td>加机器<strong>跑得起来</strong>（拆分后 tok/s 降一个量级）</td></tr>
+</tbody>
+</table>
+</div>
+<p><strong>一句话</strong>：exo 把“多台 Mac“当成一台 NUMA 机器来优化（张量并行 + RDMA + 连续批处理），Mesh LLM 把“多台机器“当成一张 P2P 网络来编排（发现、准入、路由、计费）。前者赢在单集群延迟与产品体验，后者赢在跨网络、异构与开放性。</p>
+<h2 id="10-工程与测试"><a class="header" href="#10-工程与测试">10. 工程与测试</a></h2>
+<ul>
+<li><strong>严格类型</strong>：basedpyright <code>strict</code> + <code>failOnWarnings</code>，禁止 <code>reportAny/reportUnknown*</code>；<code>RULES.md</code> 要求纯函数、pydantic <code>frozen+strict</code>、UUID 幂等标签、禁止三字母缩写。<code>RULES.md</code> 的 commit 前缀规范与实际历史不符（实际是句子式提交）。</li>
+<li><strong>测试</strong>：208 个测试文件；<code>exo.testkit</code> 可在单机起 N 个真实 exo 进程 + stub 引擎 + <strong>模拟网络</strong>，支持 <code>kill -9</code>/<code>SIGSTOP</code>/断网/重启，<code>tests/test_dataplane.py</code> 覆盖“master 冻结/杀死/退出、rank 被杀、rank 拒绝投递、取消、并发“等场景——这是仓库最被低估的部分。</li>
+<li><strong>CI</strong>：nix flake（crane + fenix + uv2nix + dream2nix）在 aarch64-darwin / x86_64-linux / aarch64-linux 上 <code>nix build</code> + <code>nix flake check</code>；macOS 跑快速 pytest，Linux 跑 testkit 快集；<code>cluster-nightly.yml</code> 每晚全量场景。</li>
+<li><strong>发布</strong>：<code>v*</code> tag → 校验 tag 在 main → 必须有带 release notes 的 draft → 签名+公证 DMG → 生成 Sparkle appcast 上传 S3 → GitHub Release。</li>
+</ul>
+<h2 id="11-风险与坑基于代码事实"><a class="header" href="#11-风险与坑基于代码事实">11. 风险与坑（基于代码事实）</a></h2>
+<ol>
+<li><strong>单 Master 串行、无 WAL</strong>：所有事件过一个 Python 循环和一个 deque，每次 apply 复制整份 frozen State（Topology 还深拷贝）；master 崩溃只能靠“新 master 用自己的 state + 各节点重报“，最近事件丢失。</li>
+<li><strong>快照是全量单消息且按订阅广播</strong>：State 含 tasks/downloads/画像，可能数 MB；<code>&gt;1 MiB</code> 只告警，zenoh 队列满即 Drop；换 master 时 N 个节点各请求一次，形成 O(N²) 放大。</li>
+<li><strong>选主无 quorum 门槛、无租约/fencing</strong>：被切开的少数派可以自选 master，两边都处理命令；<code>Master._command_processor</code> 不检查 session，只有事件处理过滤旧 session。</li>
+<li><strong>跨 master 冲突解决很薄</strong>：<code>command_id</code> 去重只保留 10 万条且每个 master 自己记；deployment 有 revision/墓碑合并，实例、instance-link、model card 没有。</li>
+<li><strong>成员视图是局部的</strong>，两节点可短暂不一致；API 用自己视图选实例，master 用自己视图放置/移除，滞后会造成 503 或“谁 Gone“判断不同。</li>
+<li><strong>两节点/偶数分裂要等 5 分钟</strong>：Half 不移除 Gone，模型可能 5 分钟内不迁走；这是“宁可慢也不要脑裂“的取舍。</li>
+<li><strong>版本闸门使滚动升级不可能</strong>：wire v7 + build_id 全等才连；同一 package version 的不同源码构建仍可能互连，而 rank 之间的 MLX 协议不在 schema 校验内（代码自己承认）。</li>
+<li><strong>README 与代码漂移</strong>：宣称“拓扑感知考虑延迟/带宽“，实际只有接口类型优先级；宣称“默认 cluster name 是版本号“，代码是常量 <code>"exo"</code>；<code>--bootstrap-peers</code> 已被移除（README/TODO 仍提）；<code>docs/api.md</code> 缺 10+ 端点且把 previews 写成数组（实际是 <code>{previews:[...]}</code>）。</li>
+<li><strong>放置模型只算权重</strong>：KV/激活未建模，长上下文/大 batch 可能 OOM；图像模型更明显（text encoder/VAE 每节点全量复制，却按 transformer 比例摊）。</li>
+<li><strong>最小环裁剪早于后端/RDMA 过滤</strong>：最小环不支持所选后端时直接报错，即使更大的环可用；8 节点全互联约 1.6 万个环，枚举组合爆炸。</li>
+<li><strong>JACCL 校验不一致</strong>：<code>is_rdma_cycle</code> 只查环内邻接边，设备矩阵却要求任意两点都有 RDMA——4 节点 RDMA 环能过放置、在建矩阵时失败。</li>
+<li><strong>默认 Ring 而非 RDMA</strong>，且连续批处理的 prefill 是阻塞的（长 prompt 会卡住同实例所有 decode）；prefix cache 每条 deepcopy 整份 cache，代价高。</li>
+<li><strong>无审计/重放</strong>：请求不进日志后，排障只能靠各节点 <code>/_exo/serving</code> 诊断端点和 10k 条内存事件。</li>
+</ol>
+<h2 id="12-适用--不适用"><a class="header" href="#12-适用--不适用">12. 适用 / 不适用</a></h2>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>场景</th><th>判断</th></tr>
+</thead>
+<tbody>
+<tr><td>几台 Apple Silicon Mac（尤其 M3 Ultra/M4 Max）想跑 235B–671B 级模型</td><td>✅ 首选；TP+RDMA 是同类里最成熟的</td></tr>
+<tr><td>家里 Mac 集群 + 现成 OpenAI/Claude 客户端</td><td>✅ macOS App 体验完整</td></tr>
+<tr><td>需要单机放不下、但希望<strong>加机器变快</strong></td><td>✅ 张量并行是 exo 的核心差异化</td></tr>
+<tr><td>跨公网、跨机房组集群</td><td>❌ 局域网产品；没有公网发现/穿透/准入</td></tr>
+<tr><td>Linux/NVIDIA 生产环境</td><td>❌ 目前仅 CPU；CUDA 在 Planned</td></tr>
+<tr><td>需要多租户、鉴权、计费</td><td>❌ 集群内互信，没有身份/计费层</td></tr>
+<tr><td>需要滚动升级、混版共存</td><td>❌ 三重版本闸门，必须整集群同步升级</td></tr>
+<tr><td>需要请求审计/回放</td><td>❌ 请求已移出事件日志</td></tr>
+</tbody>
+</table>
+</div>
+<h2 id="13-上手与源码阅读路线"><a class="header" href="#13-上手与源码阅读路线">13. 上手与源码阅读路线</a></h2>
+<pre><code class="language-bash"># macOS App（推荐）
+brew install --cask exo
+
+# 源码（macOS，需 Xcode + brew + uv + node + rust）
+git clone https://github.com/exo-explore/exo
+cd exo/dashboard &amp;&amp; npm install &amp;&amp; npm run build &amp;&amp; cd ..
+uv sync --extra mlx          # Linux: --extra mlx-cpu
+uv run exo                  # dashboard + API on http://localhost:52415
+
+# 最小 API 流程：预览 → 创建 → 等待 → 推理 → 删除
+curl "http://localhost:52415/instance/previews?model_id=mlx-community/Llama-3.2-1B-Instruct-4bit"
+curl -X POST http://localhost:52415/instance -H 'Content-Type: application/json' -d '{"instance":{...}}'
+curl -N "http://localhost:52415/instance/await?model_id=mlx-community/Llama-3.2-1B-Instruct-4bit"
+curl -N -X POST http://localhost:52415/v1/chat/completions -d '{"model":"...","messages":[...],"stream":true}'
+</code></pre>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>顺序</th><th>文件</th><th>看什么</th></tr>
+</thead>
+<tbody>
+<tr><td>1</td><td><code>src/exo/main.py</code></td><td>Node 如何装配所有组件、启动顺序</td></tr>
+<tr><td>2</td><td><code>src/exo/shared/apply.py</code>、<code>shared/types/state.py</code></td><td>事件溯源的核心语义</td></tr>
+<tr><td>3</td><td><code>src/exo/master/main.py</code></td><td>命令校验、全局编号、回放/快照、节点移除</td></tr>
+<tr><td>4</td><td><code>src/exo/shared/election.py</code>、<code>routing/event_router.py</code></td><td>选主与事件排序/NACK</td></tr>
+<tr><td>5</td><td><code>rust/networking/src/membership.rs</code></td><td>成员状态机与所有定时器（权威）</td></tr>
+<tr><td>6</td><td><code>src/exo/master/placement.py</code></td><td>环枚举、过滤、打分、内存模型</td></tr>
+<tr><td>7</td><td><code>src/exo/worker/plan.py</code>、<code>worker/runner/supervisor.py</code></td><td>runner 生命周期与故障处理</td></tr>
+<tr><td>8</td><td><code>src/exo/worker/engines/mlx/</code>（<code>sharding/</code>、<code>generator/</code>、<code>cache.py</code>）</td><td>切分、批处理、prefix cache</td></tr>
+<tr><td>9</td><td><code>src/exo/api/cluster_routes.py</code>、<code>worker/serving.py</code></td><td>无 Master 数据面</td></tr>
+<tr><td>10</td><td><code>src/exo/testkit/</code></td><td>故障注入与模拟网络（读测试最快理解不变量）</td></tr>
+</tbody>
+</table>
+</div>
+<h2 id="参考资料"><a class="header" href="#参考资料">参考资料</a></h2>
+<ul>
+<li>仓库：<a href="https://github.com/exo-explore/exo">https://github.com/exo-explore/exo</a>（<code>main@a60b956</code>）</li>
+<li>关键提交：<code>a60b956</code> “Serve requests without the master”（wire v7）、<code>f338f05</code>（membership/quorum 重构）、<code>1d72c2a</code>（NodeLeft）</li>
+<li>文档：<code>README.md</code>、<code>docs/api.md</code>、<code>PLATFORMS.md</code>、<code>RULES.md</code>、<code>AGENTS.md</code></li>
+<li>外部评测：Jeff Geerling《15 TB VRAM on Mac Studio – RDMA over Thunderbolt 5》（<a href="https://www.jeffgeerling.com/blog/2025/15-tb-vram-on-mac-studio-rdma-over-thunderbolt-5">https://www.jeffgeerling.com/blog/2025/15-tb-vram-on-mac-studio-rdma-over-thunderbolt-5</a>）</li>
+<li>相邻主题：<a href="./mesh-llm.html">Mesh LLM</a>（P2P 推理网格）、<a href="../High_Performance_Computing/gpu-cluster-pooling.html">GPU 算力/显存池化</a>、<a href="../../Cloud_Native/Virtualization/沙箱与虚拟化技术全景.html">沙箱与虚拟化技术全景</a></li>
+</ul>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="../../../docs/Machine_Learning/Inference/Model Mesh Serving: 一种可以大规模部署ML模型的解决方案.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                            </a>
+
+                            <a rel="next prefetch" href="../../../docs/Machine_Learning/Inference/vLLM Production Stack实战.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                            </a>
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="../../../docs/Machine_Learning/Inference/Model Mesh Serving: 一种可以大规模部署ML模型的解决方案.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                    </a>
+
+                    <a rel="next prefetch" href="../../../docs/Machine_Learning/Inference/vLLM Production Stack实战.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                    </a>
+            </nav>
+
+        </div>
+
+        <template id=fa-eye><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M288 32c-80.8 0-145.5 36.8-192.6 80.6C48.6 156 17.3 208 2.5 243.7c-3.3 7.9-3.3 16.7 0 24.6C17.3 304 48.6 356 95.4 399.4C142.5 443.2 207.2 480 288 480s145.5-36.8 192.6-80.6c46.8-43.5 78.1-95.4 93-131.1c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C433.5 68.8 368.8 32 288 32zM432 256c0 79.5-64.5 144-144 144s-144-64.5-144-144s64.5-144 144-144s144 64.5 144 144zM288 192c0 35.3-28.7 64-64 64c-11.5 0-22.3-3-31.6-8.4c-.2 2.8-.4 5.5-.4 8.4c0 53 43 96 96 96s96-43 96-96s-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6z"/></svg></span></template>
+        <template id=fa-eye-slash><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M38.8 5.1C28.4-3.1 13.3-1.2 5.1 9.2S-1.2 34.7 9.2 42.9l592 464c10.4 8.2 25.5 6.3 33.7-4.1s6.3-25.5-4.1-33.7L525.6 386.7c39.6-40.6 66.4-86.1 79.9-118.4c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C465.5 68.8 400.8 32 320 32c-68.2 0-125 26.3-169.3 60.8L38.8 5.1zM223.1 149.5C248.6 126.2 282.7 112 320 112c79.5 0 144 64.5 144 144c0 24.9-6.3 48.3-17.4 68.7L408 294.5c5.2-11.8 8-24.8 8-38.5c0-53-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6c0 10.2-2.4 19.8-6.6 28.3l-90.3-70.8zm223.1 298L373 389.9c-16.4 6.5-34.3 10.1-53 10.1c-79.5 0-144-64.5-144-144c0-6.9 .5-13.6 1.4-20.2L83.1 161.5C60.3 191.2 44 220.8 34.5 243.7c-3.3 7.9-3.3 16.7 0 24.6c14.9 35.7 46.2 87.7 93 131.1C174.5 443.2 239.2 480 320 480c47.8 0 89.9-12.9 126.2-32.5z"/></svg></span></template>
+        <template id=fa-copy><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M502.6 70.63l-61.25-61.25C435.4 3.371 427.2 0 418.7 0H255.1c-35.35 0-64 28.66-64 64l.0195 256C192 355.4 220.7 384 256 384h192c35.2 0 64-28.8 64-64V93.25C512 84.77 508.6 76.63 502.6 70.63zM464 320c0 8.836-7.164 16-16 16H255.1c-8.838 0-16-7.164-16-16L239.1 64.13c0-8.836 7.164-16 16-16h128L384 96c0 17.67 14.33 32 32 32h47.1V320zM272 448c0 8.836-7.164 16-16 16H63.1c-8.838 0-16-7.164-16-16L47.98 192.1c0-8.836 7.164-16 16-16H160V128H63.99c-35.35 0-64 28.65-64 64l.0098 256C.002 483.3 28.66 512 64 512h192c35.2 0 64-28.8 64-64v-32h-47.1L272 448z"/></svg></span></template>
+        <template id=fa-play><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M73 39c-14.8-9.1-33.4-9.4-48.5-.9S0 62.6 0 80V432c0 17.4 9.4 33.4 24.5 41.9s33.7 8.1 48.5-.9L361 297c14.3-8.7 23-24.2 23-41s-8.7-32.2-23-41L73 39z"/></svg></span></template>
+        <template id=fa-clock-rotate-left><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M75 75L41 41C25.9 25.9 0 36.6 0 57.9V168c0 13.3 10.7 24 24 24H134.1c21.4 0 32.1-25.9 17-41l-30.8-30.8C155 85.5 203 64 256 64c106 0 192 86 192 192s-86 192-192 192c-40.8 0-78.6-12.7-109.7-34.4c-14.5-10.1-34.4-6.6-44.6 7.9s-6.6 34.4 7.9 44.6C151.2 495 201.7 512 256 512c141.4 0 256-114.6 256-256S397.4 0 256 0C185.3 0 121.3 28.7 75 75zm181 53c-13.3 0-24 10.7-24 24V256c0 6.4 2.5 12.5 7 17l72 72c9.4 9.4 24.6 9.4 33.9 0s9.4-24.6 0-33.9l-65-65V152c0-13.3-10.7-24-24-24z"/></svg></span></template>
+
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="../../../elasticlunr-ef4e11c1.min.js"></script>
+        <script src="../../../mark-09e88c2c.min.js"></script>
+        <script src="../../../searcher-c2a407aa.js"></script>
+
+        <script src="../../../clipboard-1626706a.min.js"></script>
+        <script src="../../../highlight-abc7f01d.js"></script>
+        <script src="../../../book-a0b12cfe.js"></script>
+
+        <!-- Custom JS scripts -->
+        <script src="../../../theme/giscus-edff37af.js"></script>
+        <script src="../../../theme/goatcounter-6da6732a.js"></script>
+        <script src="../../../theme/mermaid-336df803.min.js"></script>
+        <script src="../../../theme/mermaid-init-7cdebe5d.js"></script>
+
+
+
+    </div>
+    </body>
+</html>
