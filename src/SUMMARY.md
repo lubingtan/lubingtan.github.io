@@ -93,7 +93,9 @@
   - [Open MPI 架构介绍](./docs/Machine_Learning/High_Performance_Computing/ompi架构介绍.md)
   - [Slurm: HPC 集群工作负载管理器](./docs/Machine_Learning/High_Performance_Computing/slurm.md)
 - [Inference]()
+  - [Mesh LLM：把多台机器的 GPU 池化成 OpenAI 端点的 P2P 推理网格](./docs/Machine_Learning/Inference/mesh-llm.md)
   - [Model Mesh Serving: 一种可以大规模部署ML模型的解决方案](./docs/Machine_Learning/Inference/Model%20Mesh%20Serving:%20一种可以大规模部署ML模型的解决方案.md)
+  - [exo：把多台 Mac 拼成一台 AI 集群（事件溯源 + MLX 分布式）](./docs/Machine_Learning/Inference/exo.md)
   - [vLLM Production Stack 实战](./docs/Machine_Learning/Inference/vLLM%20Production%20Stack实战.md)
 
 # Operation

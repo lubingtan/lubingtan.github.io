@@ -784,3 +784,4 @@ cuDeviceGetAttribute(&v, CU_DEVICE_ATTRIBUTE_VIRTUAL_MEMORY_MANAGEMENT_SUPPORTED
 - [CPU / GPU 异构资源管理与设备运维专题](../../Cloud_Native/AI_Infrastructure/Heterogeneous_Resources/overview.md)
 - [Slurm](./slurm.md)
 - [Open MPI 架构](./ompi架构介绍.md)
+- [Mesh LLM：P2P 推理网格](../Inference/mesh-llm.md)（编排层池化 + 层切分流水线的工程样本）

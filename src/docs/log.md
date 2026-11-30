@@ -1,5 +1,17 @@
 # Operation Log
 
+## [2026-11-30] ingest | exo（Apple Silicon 集群推理）
+
+调研 `exo-explore/exo`（clone 到 `.repos/exo`，`main@a60b956`，v1.0.71-217）。新建 `Machine_Learning/Inference/exo.md`：项目画像与版本时间线（48.6k stars / 33 贡献者 / GitHub Releases 停在 4 月但主干到 11 月）、Node 组件与 runner 子进程模型、事件溯源（State/apply/两级编号/10k 回放窗口/无 WAL）、选主（资历广播取 max）与成员三态 + 三种 quorum 读、wire v7 的"无 Master 数据面"（`/_exo/serve` + `/_exo/deliver`、NDJSON、关流取消、实测 +18~20%）、拓扑环放置（最短环 + 已下载优先打分）、Tensor/Pipeline/CFG 并行与 Ring/JACCL 通信、连续批处理/prefix cache/prefill 重叠、四套 API 兼容层与 macOS App、与 Mesh LLM 的逐项对比、13 条风险。证据笔记写入 `raw/RESEARCH-exo.md`。
+
+关键发现：README 宣称的"拓扑感知考虑延迟/带宽"在代码里不存在（只有接口类型优先级）；GitHub Release 与主干已脱节 217 个提交；请求已移出事件日志（换来 master 故障不中断聊天，代价是无审计/重放）；三重版本闸门（namespace+wire+build）使滚动升级不可能。索引与 SUMMARY 已同步，并与 `mesh-llm.md` 建立双向链接。
+
+## [2026-11-30] ingest | Mesh LLM（P2P 推理网格）
+
+调研 `Mesh-LLM/mesh-llm`（clone 到 `.repos/mesh-llm`，`main@d182370`，v0.80.0）。新建 `Machine_Learning/Inference/mesh-llm.md`：项目画像与 Mesh/Skippy 分工、端口与 41 crate 版图、一次请求的完整链路（入口限额、模型/主机两层选择、重试矩阵、HTTP/1.1 单请求契约）、亲和性（prefix hash 来源/256 token 门槛/2s lease）、solo-first 与层切分（coordinator 选举、下游先起、B2B 激活、容量校验）、iroh/QUIC 的十余种流与 gossip、quarantine 准入、失效检测（41s/120s/300s 三档）、Nostr 发现与 invite token 语义、两套身份与 attestation 边界、插件协议 v3 与 MoA/虚拟模型、Lightning 计费、exo/Petals/vLLM 横向对比、12 条风险与适用场景。同时写入 `raw/RESEARCH-mesh-llm.md` 作为证据笔记（含 文件:行号）。
+
+关键校正：`DESIGN.md` 的「每模型选举 host」「RTT<80ms + 1.1× 贪心切分」在当前代码中不存在，`election.rs` 只剩 re-export；实际是 gossip 广播 + 本地排序 + two-choice，1.1× 只用于单机自足判定；层切分规划器在外部 crate `skippy-coordinator`，本仓不可审；client 角色仍参与 gossip，`STREAM_ROUTE_REQUEST` 无发送方。索引与 SUMMARY 已同步。
+
 ## [2026-11-27] ingest | 调度器源码与调度策略专题
 
 基于本地 checkout 的 Kubernetes v1.37.2（`c50e5395`）、Volcano v1.16.1（`a2543678`）、Kueue main@2026-11-23（`be7dc9d`，晚于 v0.20.8）与官方文档/KEP，新增 6 页专题：`scheduling-overview.md`（地图/版本基线/五个模型/十条结论）、`native-scheduler.md`（实体、三层队列、backoff/QueueingHint、cache/snapshot、调度/绑定周期、assume/confirm/rollback、失败矩阵、重启恢复）、`scheduling-framework.md`（Pod 级 12 个 + v1.37 workload 级扩展点、CycleState 三作用域、状态码、并发、out-of-tree 骨架）、`volcano-scheduler.md`（Session/Action/Plugin、Job→PodGroup→Pod、allocate/backfill/preempt/reclaim、gang/capacity/proportion、Statement 事务、原生对照）、`scheduling-strategy.md`（权益/准入/借用回收/公平、Gang/回填/碎片/异构卡/拓扑/DRA claim/多集群）、`scheduling-evidence.md`（6 条不变式、失败注入、指标口径、同轨迹实验、仿真 vs 生产）。
