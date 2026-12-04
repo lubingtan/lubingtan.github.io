@@ -1,6 +1,6 @@
 # vLLM Production Stack 实战
 
-
+> 本文记录 2026-01 在 WSL2 + kind + RTX 5060 上的本地踩坑过程。项目全貌、架构、路由算法与生产边界见 [vLLM Production Stack](./vllm-production-stack.md)（基线 chart 0.1.14 / vLLM 0.32）。
 
 ## 本地测试环境
 

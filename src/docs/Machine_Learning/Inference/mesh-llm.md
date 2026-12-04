@@ -416,7 +416,7 @@ consumer: 装插件 → 充值（BOLT11）→ policy=automatic + daily_budget_ms
 
 ## 11. 横向对比
 
-| 维度 | Mesh LLM | [exo](./exo.md) | Petals | vLLM Production Stack / llm-d | Model Mesh Serving |
+| 维度 | Mesh LLM | [exo](./exo.md) | Petals | [vLLM Production Stack](./vllm-production-stack.md) / llm-d | Model Mesh Serving |
 |---|---|---|---|---|---|
 | 核心问题 | 跨机器池化 + 公网/私网网格 | 本地多设备（Apple Silicon 优先） | 公网流水线推理 | 单集群高吞吐 serving | K8s 多模型 serving |
 | 协调模型 | gossip，无 master | Master 单写 + 事件溯源 + 选举 | BitTorrent 式 DHT | K8s 控制器 + 网关 | K8s + 内置路由 |
@@ -513,4 +513,4 @@ curl -s localhost:3131/api/discover | jq
 - 插件：`mesh/docs/plugins/README.md`、`virtual-models.md`、`MOA_GATEWAY.md`
 - Block 工程博客：<https://engineering.block.xyz/blog/buzz-sharing-compute-powered-by-meshllm>（2026-07-27）
 - iroh：<https://iroh.computer>；Nostr NIP-89：<https://github.com/nostr-protocol/nips/blob/master/89.md>
-- 相邻主题：[GPU 算力/显存池化](../High_Performance_Computing/gpu-cluster-pooling.md)、[vLLM Production Stack 实战](./vLLM%20Production%20Stack实战.md)、[Model Mesh Serving](./Model%20Mesh%20Serving:%20一种可以大规模部署ML模型的解决方案.md)、[沙箱与虚拟化技术全景](../../Cloud_Native/Virtualization/沙箱与虚拟化技术全景.md)
+- 相邻主题：[GPU 算力/显存池化](../High_Performance_Computing/gpu-cluster-pooling.md)、[vLLM Production Stack](./vllm-production-stack.md)、[实战记录](./vLLM%20Production%20Stack实战.md)、[Model Mesh Serving](./Model%20Mesh%20Serving:%20一种可以大规模部署ML模型的解决方案.md)、[沙箱与虚拟化技术全景](../../Cloud_Native/Virtualization/沙箱与虚拟化技术全景.md)

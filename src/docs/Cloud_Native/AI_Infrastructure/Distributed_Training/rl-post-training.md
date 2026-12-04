@@ -407,4 +407,4 @@ verl 里两者**共用同一套 reward function**（`get_custom_reward_fn`），
 - [训练启动与通信](../../../Machine_Learning/Distributed_Training/startup-communication.md)
 - [训练失败与自愈](./failure-self-healing.md)
 - [Checkpoint 与抢占恢复](./checkpoint-preemption.md)
-- [vLLM Production Stack 实战](../../../Machine_Learning/Inference/vLLM%20Production%20Stack实战.md)
+- [vLLM Production Stack](../../../Machine_Learning/Inference/vllm-production-stack.md)

@@ -187,7 +187,7 @@ kubectl apply -f examples/nvidia/default_use.yaml
 
 | 项目 | 集成方式 |
 |---|---|
-| vLLM | 以显存上限运行推理，多个模型共享同一张卡（见 [vLLM Production Stack 实战](../../../Machine_Learning/Inference/vLLM%20Production%20Stack实战.md)） |
+| vLLM | 以显存上限运行推理，多个模型共享同一张卡（见 [vLLM Production Stack](../../../Machine_Learning/Inference/vllm-production-stack.md)） |
 | Volcano | gang 调度 + 队列/多级优先级；Volcano 也有自己的 vGPU device plugin，二者择一 |
 | Kueue | 作业级准入与配额；通过 ResourceTransformation 把 HAMi 资源暴露给 Kueue（见 [Kueue](../../Kubernetes/Scheduling/kueue.md)） |
 | Prometheus / Grafana | 容器级显存与算力指标、调度器分配指标 |

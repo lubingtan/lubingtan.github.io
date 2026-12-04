@@ -128,6 +128,7 @@
 
 - [Model Mesh Serving](./Machine_Learning/Inference/Model%20Mesh%20Serving:%20一种可以大规模部署ML模型的解决方案.md) — 大规模 ML 模型部署方案：ModelMesh 的原理与架构
 - [vLLM Production Stack 实战](./Machine_Learning/Inference/vLLM%20Production%20Stack实战.md) — vLLM 生产环境搭建实战：硬件准备、LWS 部署、benchmark
+- [vLLM Production Stack](./Machine_Learning/Inference/vllm-production-stack.md) — vLLM 官方 K8s 参考部署栈：Router 的 8 种路由（prefix/KV/load/priority/PD）、LMCache、Helm/Operator/GIE 三条路径、生产边界与选型
 - [Mesh LLM](./Machine_Learning/Inference/mesh-llm.md) — 把多台机器 GPU 池化成 OpenAI 端点的 P2P 推理网格：gossip+QUIC/iroh、solo-first 与层切分流水线、Nostr 发现、插件宿主与 Lightning 计费；含请求链路、失效检测、信任边界与「文档 vs 代码」校正
 - [exo](./Machine_Learning/Inference/exo.md) — 把多台 Apple Silicon Mac 拼成 AI 集群：单 Master 事件溯源与选主、wire v7 的无 Master 数据面、拓扑环放置、Tensor/Pipeline/CFG 并行与 RDMA over Thunderbolt 5；含与 Mesh LLM 的对比与风险清单
 

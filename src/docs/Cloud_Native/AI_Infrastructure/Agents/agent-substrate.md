@@ -315,6 +315,23 @@ kubectl ate resume actor <name> -a <atespace>        # 或等下一次请求经 
 - **MITM trust bundle**：`systemInfo` volume 的 `trustBundle` 数据源（`egress-mitm.ate.dev` + `system-roots.ate.dev`）注入 actor 文件系统
 - 默认数据面 Envoy v1.39.5 + Rust dynamic module（EgressPolicy 去重、H2 多路复用）；`agentgateway` 是可选实验 overlay，不是默认路径
 
+**atunnel 内部结构**（`internal/atunnel/`，按本地 checkout `upstream/main@d4c749d2a`，2026-11-25 复核）：
+
+`atunnel` 不是独立二进制，而是编译进 `ateworker`、与 worker 同进程的网络数据面（`atunnel.Start` 在 `cmd/ateworker-{gvisor,microvm}/main.go` 调用）；gVisor 和 microVM 两个 worker 共用这套代码，避免行为漂移。
+
+| 监听 / flag | 默认值 | 职责 |
+|---|---|---|
+| `--atunnel-listen-address` | `:443` | 入站 HTTPS 反向代理，mTLS，只接受 router SPIFFE（`--atunnel-client-identity`）；按 `ate-target-actor` 找到 actor，反代到 sandbox 内 `http://<actor-veth-ip>:80`，端口可由 `X-Ate-Target-Port` 逐请求覆盖 |
+| `--atunnel-connect-listen-address` | `:8443` | 入站 mTLS CONNECT 双向隧道；`CONNECT <authority>:<port>` 的端口即 actor 端口，支持 H1/H2 并做半关闭 relay |
+| `--atunnel-egress-listen-address` | `0.0.0.0:15001` | 出站透明代理，只在 actor 的 gateway netns 内 bind；nftables 把该 netns 所有出站 TCP REDIRECT 到这里，`SO_ORIGINAL_DST` 还原原目标 |
+| （无独立监听） | — | per-sandbox DNS relay，建在 actor 的 gateway netns 内；到 gateway 的 53 端口不参与 REDIRECT，直接由 relay 接 |
+
+- **按 actor 激活而非按连接**：ingress 以 `(atespace,name)`、egress 以 actor UID 为 key 维护 `activation`；激活时绑定 sandbox 内 dialer 和独立 reverse proxy / 连接池，`Deactivate` 先 drain 在途流再拆 netns；同名 actor 的新 incarnation 会先 cancel 旧的。
+- **证书即身份**：egress 在 workload 启动前经 node-local `atelet` 换 per-actor 1h 证书（`purpose=atunnel`，绑定 atespace/name/UID），私钥只留在 atunnel，到期前自动续；拿不到证书即失败关闭、不启动 workload。
+- **egress 走 mTLS CONNECT 到 `atenet-egress`**：ALPN 协商 H2/H1，H2 连接按目标复用、证书轮换后 retire 旧连接；CONNECT authority 就是原目标 `IP:port`，策略执行与凭证注入都在网关侧。
+- **DNS 默认拒绝**：policy 每 5s 从 `atelet` 拉一次（失联时用 stale cache），只有命中 `http`/`https`/`tls_passthrough` 主机名规则的查询才放行，否则回 TTL=0 的 NXDOMAIN；UDP/TCP 都做事务 ID 重写 + RFC 5452 校验与多上游 failover。
+- **尾延迟细节**：所有连接设 `TCP_NOTSENT_LOWAT=16 KiB`，慢读者的积压留在上游而非内核发送队列；accept 循环逐连接设置（MPTCP listener 不会继承该选项）。基准：10 万空闲 egress 连接约 27 KiB/连接、4 goroutine/连接。
+
 ### 资源管理与调度
 
 - **Actor 现在必须声明资源**：`ActorTemplate.resources.limits` 必填（`cpuMillicores` + `memoryBytes`），per-container limits 可选

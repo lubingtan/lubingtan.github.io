@@ -1,5 +1,15 @@
 # Operation Log
 
+## [2026-12-02] ingest | vLLM Production Stack
+
+调研 `vllm-project/production-stack`（clone 到 `.repos/production-stack`，`main@405a2fa`，chart `0.1.14` / 2026-11-07）。新建 `Machine_Learning/Inference/vllm-production-stack.md`：项目画像与 LMCache 出身、定位（薄参考栈 vs 平台）、架构与 Helm 组件、一次请求的完整链路（FastAPI 单进程、字节级 SSE 透传、默认 0 重试、鉴权边界）、8 种路由算法（roundrobin/session/prefixaware/kvaware/loadaware/priority/两种 disagg）的决策信号与回退、Helm/Operator/GIE 三条部署路径、能力成熟度表、生产失败模式、与 llm-d/KServe/Dynamo 的横向对比、选型决策树与 12 条落地清单。证据笔记写入 `raw/RESEARCH-vllm-production-stack.md`（含文件:行号与文档/代码不一致清单）。
+
+关键发现：router 是单进程且所有路由状态在进程内，多副本会拆散 prefix/KV 亲和；kvaware 只读 `prompt` 字段，chat completions 实际会回退（代码 TODO）；默认 `--max-instance-failover-reroute-attempts=0`，流中断不恢复；Operator 仍是 `v1alpha1`，`enableRouter` 未被读取、`status.activeRuntimes` 未写入，文档"生产推荐"与代码成熟度不符；`values.schema.json` 的 routingLogic enum 缺 `loadaware`/`priority`，教程用 `--set` 切换与 schema 不一致，`helm lint` 会失败。同步更新 `index.md`、旧实战页顶部指引、`mesh-llm.md`/`hami.md`/训练专题的相关链接与 SUMMARY。
+
+## [2026-12-02] query | Agent Substrate 的 atunnel 是什么
+
+按本地 checkout `agent-substrate/substrate`（`upstream/main@d4c749d2a`，2026-11-25）通读 `internal/atunnel/`（`tunnel.go`、`ingress/`、`egress/`、`dns/`、`egresspolicy.go`）以及 `internal/ateworker/actornet/sandbox.go`、两份 worker `main.go`、`docs/guides/network-egress.md` 与 README/benchmark。结论：atunnel 是编进 `ateworker` 的同进程网络数据面，一块代码承担三个方向——`:443` HTTPS 入站反代、`:8443` mTLS CONNECT 入站隧道、sandbox netns 内 `:15001` 出站 TCP 透明代理，外加 per-sandbox DNS relay；按 actor 激活/销毁，egress 用 atelet 换来的 1h per-actor 证书向 `atenet-egress` 建 mTLS CONNECT。已在 `agent-substrate.md` 的「网络栈」下补一节代码级「atunnel 内部结构」（监听/flag 表 + 激活模型、证书、DNS 策略、TCP_NOTSENT_LOWAT 与基准数据），页面基线未动。
+
 ## [2026-11-30] ingest | exo（Apple Silicon 集群推理）
 
 调研 `exo-explore/exo`（clone 到 `.repos/exo`，`main@a60b956`，v1.0.71-217）。新建 `Machine_Learning/Inference/exo.md`：项目画像与版本时间线（48.6k stars / 33 贡献者 / GitHub Releases 停在 4 月但主干到 11 月）、Node 组件与 runner 子进程模型、事件溯源（State/apply/两级编号/10k 回放窗口/无 WAL）、选主（资历广播取 max）与成员三态 + 三种 quorum 读、wire v7 的"无 Master 数据面"（`/_exo/serve` + `/_exo/deliver`、NDJSON、关流取消、实测 +18~20%）、拓扑环放置（最短环 + 已下载优先打分）、Tensor/Pipeline/CFG 并行与 Ring/JACCL 通信、连续批处理/prefix cache/prefill 重叠、四套 API 兼容层与 macOS App、与 Mesh LLM 的逐项对比、13 条风险。证据笔记写入 `raw/RESEARCH-exo.md`。

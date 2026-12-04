@@ -201,4 +201,4 @@ commit 为准；正文会标注「当前 main」与「最新稳定版」的差�
 - [Slurm](../../../Machine_Learning/High_Performance_Computing/slurm.md)
 - [Open MPI 架构](../../../Machine_Learning/High_Performance_Computing/ompi架构介绍.md)
 - [GPU 算力/显存池化](../../../Machine_Learning/High_Performance_Computing/gpu-cluster-pooling.md)
-- [vLLM Production Stack 实战](../../../Machine_Learning/Inference/vLLM%20Production%20Stack实战.md)
+- [vLLM Production Stack](../../../Machine_Learning/Inference/vllm-production-stack.md)
