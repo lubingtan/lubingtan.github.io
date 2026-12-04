@@ -471,6 +471,7 @@ sequenceDiagram
 - [调度器源码与策略：专题导读](./scheduling-overview.md)
 - [k8s scheduler 源码分析（旧版，Framework 之前的实现，已归档）](./4_kube-scheduler源码分析.md)
 - [Kueue：Kubernetes 原生作业队列管理器](./kueue.md)
+- [Gödel Scheduler：多分片、乐观并发的在离线统一调度器](./godel-scheduler.md)：把“assume → bind”拆成三个组件后的另一种一致性模型。
 - [API Priority and Fairness：FlowSchema 与 PriorityLevelConfiguration](../Control_Plane/flowschema.md)
 - [控制面高可用方案](../Control_Plane/控制面高可用方案.md)
 - [Kubelet 原理](../Node_Runtime/kubelet原理.md)

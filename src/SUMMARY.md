@@ -56,6 +56,7 @@
     - [PLEG：Pod Lifecycle Event Generator](./docs/Cloud_Native/Kubernetes/Node_Runtime/k8s之pleg.md)
     - [容器运行时全链路：OCI、CRI、containerd、shim 与 RuntimeClass](./docs/Cloud_Native/Kubernetes/Node_Runtime/容器运行时.md)
   - [Scheduling]()
+    - [Gödel Scheduler：多分片、乐观并发的在离线统一调度器](./docs/Cloud_Native/Kubernetes/Scheduling/godel-scheduler.md)
     - [Kueue: Kubernetes 原生作业队列管理器](./docs/Cloud_Native/Kubernetes/Scheduling/kueue.md)
     - [Scheduling Framework：扩展点、状态与并发语义](./docs/Cloud_Native/Kubernetes/Scheduling/scheduling-framework.md)
     - [Volcano 调度器：Session、Action 与队列模型](./docs/Cloud_Native/Kubernetes/Scheduling/volcano-scheduler.md)

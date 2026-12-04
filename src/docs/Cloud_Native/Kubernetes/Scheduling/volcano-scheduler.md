@@ -443,4 +443,5 @@ Volcano 的恢复模型很朴素：Session 里没有持久状态，Statement 未
 - [调度策略与约束：配额、Gang、拓扑与 DRA](./scheduling-strategy.md)：把 Queue/gang/拓扑放回统一的可行性分析框架。
 - [调度正确性与优化证据](./scheduling-evidence.md)：如何为这里的 Statement、gang、preempt 设计失败注入与指标。
 - [Kueue：作业队列管理器](./kueue.md)：作业级准入的另一种做法，与 Volcano 的 enqueue 对照阅读。
+- [Gödel Scheduler](./godel-scheduler.md)：另一种 gang 实现——不靠 Session/Statement，而靠 unit 就绪 + 整组 binder 拒绝。
 - [工作负载建模：从 Pod 到可恢复的成员组](../../AI_Infrastructure/Distributed_Training/workload-modeling.md)：Volcano Job 在训练负载建模里的位置。

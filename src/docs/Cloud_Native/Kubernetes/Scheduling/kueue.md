@@ -96,7 +96,7 @@ Kueue 负责「作业级准入 + 队列配额」，HAMi 负责「Pod 级设备�
 
 ## 专题延伸
 
-Kueue 只覆盖「作业级准入 + 配额」，不负责 Pod 选点、Gang 的原子放置或 DRA 设备分配。把 Kueue 放回完整调度链路（队列权益 → 准入 → 放置 → 回收/抢占 → DRA/多集群）的对照分析，见 [调度策略与约束：配额、Gang、拓扑与 DRA](./scheduling-strategy.md)；与 Volcano 的 Session/Action 模型、原生 scheduler 的 queue/cache/binding 循环的差异，见 [Volcano 调度器](./volcano-scheduler.md) 与 [kube-scheduler：对象、队列与调度主流程](./native-scheduler.md)。
+Kueue 只覆盖「作业级准入 + 配额」，不负责 Pod 选点、Gang 的原子放置或 DRA 设备分配。如果你在比较「多分片调度器如何自己处理 gang 与冲突」，见 [Gödel Scheduler](./godel-scheduler.md)：它的开源版没有配额层，正好说明 Kueue 这一层在架构上是可分离的。把 Kueue 放回完整调度链路（队列权益 → 准入 → 放置 → 回收/抢占 → DRA/多集群）的对照分析，见 [调度策略与约束：配额、Gang、拓扑与 DRA](./scheduling-strategy.md)；与 Volcano 的 Session/Action 模型、原生 scheduler 的 queue/cache/binding 循环的差异，见 [Volcano 调度器](./volcano-scheduler.md) 与 [kube-scheduler：对象、队列与调度主流程](./native-scheduler.md)。
 
 ## 参考
 

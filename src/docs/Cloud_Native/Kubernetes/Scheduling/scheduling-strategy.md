@@ -571,6 +571,7 @@ MultiKueue 的 "first accepting wins" 只解决"哪里能跑"，不解决"哪里
 - [Volcano 调度器：Session、Action 与队列模型](./volcano-scheduler.md)
 - [调度正确性与优化证据](./scheduling-evidence.md)
 - [Kueue: Kubernetes 原生作业队列管理器](./kueue.md)
+- [Gödel Scheduler：多分片、乐观并发的在离线统一调度器](./godel-scheduler.md)
 - [HAMi：Kubernetes 异构 AI 算力虚拟化与调度](../../AI_Infrastructure/Accelerators/hami.md)
 - [Slurm: HPC 集群工作负载管理器](../../../Machine_Learning/High_Performance_Computing/slurm.md)
 - [工作负载建模](../../AI_Infrastructure/Distributed_Training/workload-modeling.md)

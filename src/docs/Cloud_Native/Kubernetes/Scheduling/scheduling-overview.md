@@ -182,6 +182,7 @@ DRA 把这套可行性从"扩展资源计数"推进到"按 claim 申请、按设
 - [kube-scheduler：对象、队列与调度主流程](./native-scheduler.md)
 - [Scheduling Framework：扩展点、状态与并发语义](./scheduling-framework.md)
 - [Volcano 调度器：Session、Action 与队列模型](./volcano-scheduler.md)
+- [Gödel Scheduler：多分片、乐观并发的在离线统一调度器](./godel-scheduler.md)
 - [调度策略与约束：配额、Gang、拓扑与 DRA](./scheduling-strategy.md)
 - [调度正确性与优化证据：不变式、指标与同轨迹对比](./scheduling-evidence.md)
 - [Kueue](./kueue.md)

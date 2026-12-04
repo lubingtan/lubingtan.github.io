@@ -1,5 +1,11 @@
 # Operation Log
 
+## [2026-12-04] ingest | Gödel Scheduler（多分片、乐观并发的在离线统一调度）
+
+调研 `kubewharf/godel-scheduler`（clone 到 `.repos/godel-scheduler`，`main@90de2d0`，2026-03-02；无 tag/release；691 stars / 90 forks / 12 贡献者；2025 年后仅 9 个提交）。新建 `Cloud_Native/Kubernetes/Scheduling/godel-scheduler.md`：项目画像与 SoCC'23 背景、四组件（dispatcher/scheduler/binder/controller-manager）分工、Pod 注解状态机与写放大、dispatcher 四段 FIFO 队列/选分片/节点分区/2 分钟失效判定、scheduler 的 GT/BE × subCluster workflow 矩阵、unit 队列与 gang 成功判定、分区优先 + 并行过滤 + 默认不打分、抢占五道 searching 插件、binder 六阶段冲突收敛、Reservation/Movement、性能数字与成立条件、与原生/Volcano/Kueue 的对比、落地清单。证据笔记写入 `raw/RESEARCH-godel-scheduler.md`。
+
+关键校正：README/论文强调的 quota/DRF 在开源版只有 `policy/manager.go` 的 TODO；dispatcher 实际是 FIFO，没有博客所说的 Sorting Policy Manager；`NodePartitionType`（Physical/Logical）只赋值未消费，`DispatcherNodeShuffle` 默认关闭；默认 profile 没有 Score 插件（可行节点随机选）；`Coscheduling` 的 Filter 是空实现，gang 由 dispatcher 等 minMember + scheduler 成功数判定 + binder 整组拒绝共同保证；dispatcher/binder 是单活组件（支持选主，manifests 显式 `--leader-elect=false`）；K8s 依赖 v0.24.6 与 README 的 1.21.4–1.24.6 一致，但性能文档用 1.29.14 测试；仓库没有 PodGroup 控制器，PodGroup 需外部创建。同步更新 `index.md`、`SUMMARY.md` 与 native/volcano/strategy/kueue/overview 的交叉链接。
+
 ## [2026-12-02] ingest | vLLM Production Stack
 
 调研 `vllm-project/production-stack`（clone 到 `.repos/production-stack`，`main@405a2fa`，chart `0.1.14` / 2026-11-07）。新建 `Machine_Learning/Inference/vllm-production-stack.md`：项目画像与 LMCache 出身、定位（薄参考栈 vs 平台）、架构与 Helm 组件、一次请求的完整链路（FastAPI 单进程、字节级 SSE 透传、默认 0 重试、鉴权边界）、8 种路由算法（roundrobin/session/prefixaware/kvaware/loadaware/priority/两种 disagg）的决策信号与回退、Helm/Operator/GIE 三条部署路径、能力成熟度表、生产失败模式、与 llm-d/KServe/Dynamo 的横向对比、选型决策树与 12 条落地清单。证据笔记写入 `raw/RESEARCH-vllm-production-stack.md`（含文件:行号与文档/代码不一致清单）。
