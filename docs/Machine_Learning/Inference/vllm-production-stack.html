@@ -1,0 +1,824 @@
+<!DOCTYPE HTML>
+<html lang="en" class="light sidebar-visible" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>vLLM Production Stack：把 vLLM 从单机引擎变成 K8s 集群服务 - Bingtan&#x27;s Wiki</title>
+
+
+        <!-- Custom HTML head -->
+
+        <meta name="description" content="">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="theme-color" content="#ffffff">
+
+        <link rel="icon" href="../../../favicon-de23e50b.svg">
+        <link rel="shortcut icon" href="../../../favicon-8114d1fc.png">
+        <link rel="stylesheet" href="../../../css/variables-8adf115d.css">
+        <link rel="stylesheet" href="../../../css/general-2459343d.css">
+        <link rel="stylesheet" href="../../../css/chrome-ae938929.css">
+        <link rel="stylesheet" href="../../../css/print-9e4910d8.css" media="print">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="../../../fonts/fonts-9644e21d.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" id="mdbook-highlight-css" href="../../../highlight-493f70e1.css">
+        <link rel="stylesheet" id="mdbook-tomorrow-night-css" href="../../../tomorrow-night-4c0ae647.css">
+        <link rel="stylesheet" id="mdbook-ayu-highlight-css" href="../../../ayu-highlight-3fdfc3ac.css">
+
+        <!-- Custom theme stylesheets -->
+
+
+        <!-- Provide site root and default themes to javascript -->
+        <script>
+            const path_to_root = "../../../";
+            const default_light_theme = "light";
+            const default_dark_theme = "navy";
+            window.path_to_searchindex_js = "../../../searchindex-935c1954.js";
+        </script>
+        <!-- Start loading toc.js asap -->
+        <script src="../../../toc-e524fde4.js"></script>
+    </head>
+    <body>
+    <div id="mdbook-help-container">
+        <div id="mdbook-help-popup">
+            <h2 class="mdbook-help-title">Keyboard shortcuts</h2>
+            <div>
+                <p>Press <kbd>←</kbd> or <kbd>→</kbd> to navigate between chapters</p>
+                <p>Press <kbd>S</kbd> or <kbd>/</kbd> to search in the book</p>
+                <p>Press <kbd>?</kbd> to show this help</p>
+                <p>Press <kbd>Esc</kbd> to hide this help</p>
+            </div>
+        </div>
+    </div>
+    <div id="mdbook-body-container">
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                let theme = localStorage.getItem('mdbook-theme');
+                let sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            const default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? default_dark_theme : default_light_theme;
+            let theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            const html = document.documentElement;
+            html.classList.remove('light')
+            html.classList.add(theme);
+            html.classList.add("js");
+        </script>
+
+        <input type="checkbox" id="mdbook-sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            let sidebar = null;
+            const sidebar_toggle = document.getElementById("mdbook-sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+                sidebar_toggle.checked = false;
+            }
+            if (sidebar === 'visible') {
+                sidebar_toggle.checked = true;
+            } else {
+                html.classList.remove('sidebar-visible');
+            }
+        </script>
+
+        <nav id="mdbook-sidebar" class="sidebar" aria-label="Table of contents">
+            <!-- populated by js -->
+            <mdbook-sidebar-scrollbox class="sidebar-scrollbox"></mdbook-sidebar-scrollbox>
+            <noscript>
+                <iframe class="sidebar-iframe-outer" src="../../../toc.html"></iframe>
+            </noscript>
+            <div id="mdbook-sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <div id="mdbook-page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                <div id="mdbook-menu-bar-hover-placeholder"></div>
+                <div id="mdbook-menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="mdbook-sidebar-toggle" class="icon-button" for="mdbook-sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="mdbook-sidebar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M0 96C0 78.3 14.3 64 32 64H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32C14.3 128 0 113.7 0 96zM0 256c0-17.7 14.3-32 32-32H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32c-17.7 0-32-14.3-32-32zM448 416c0 17.7-14.3 32-32 32H32c-17.7 0-32-14.3-32-32s14.3-32 32-32H416c17.7 0 32 14.3 32 32z"/></svg></span>
+                        </label>
+                        <button id="mdbook-theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="mdbook-theme-list">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M371.3 367.1c27.3-3.9 51.9-19.4 67.2-42.9L600.2 74.1c12.6-19.5 9.4-45.3-7.6-61.2S549.7-4.4 531.1 9.6L294.4 187.2c-24 18-38.2 46.1-38.4 76.1L371.3 367.1zm-19.6 25.4l-116-104.4C175.9 290.3 128 339.6 128 400c0 3.9 .2 7.8 .6 11.6c1.8 17.5-10.2 36.4-27.8 36.4H96c-17.7 0-32 14.3-32 32s14.3 32 32 32H240c61.9 0 112-50.1 112-112c0-2.5-.1-5-.2-7.5z"/></svg></span>
+                        </button>
+                        <ul id="mdbook-theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-default_theme">Auto</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-ayu">Ayu</button></li>
+                        </ul>
+                        <button id="mdbook-search-toggle" class="icon-button" type="button" title="Search (`/`)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="/ s" aria-controls="mdbook-searchbar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M416 208c0 45.9-14.9 88.3-40 122.7L502.6 457.4c12.5 12.5 12.5 32.8 0 45.3s-32.8 12.5-45.3 0L330.7 376c-34.4 25.2-76.8 40-122.7 40C93.1 416 0 322.9 0 208S93.1 0 208 0S416 93.1 416 208zM208 352c79.5 0 144-64.5 144-144s-64.5-144-144-144S64 128.5 64 208s64.5 144 144 144z"/></svg></span>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">Bingtan&#x27;s Wiki</h1>
+
+                    <div class="right-buttons">
+                        <a href="../../../print.html" title="Print this book" aria-label="Print this book">
+                            <span class=fa-svg id="print-button"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M128 0C92.7 0 64 28.7 64 64v96h64V64H354.7L384 93.3V160h64V93.3c0-17-6.7-33.3-18.7-45.3L400 18.7C388 6.7 371.7 0 354.7 0H128zM384 352v32 64H128V384 368 352H384zm64 32h32c17.7 0 32-14.3 32-32V256c0-35.3-28.7-64-64-64H64c-35.3 0-64 28.7-64 64v96c0 17.7 14.3 32 32 32H64v64c0 35.3 28.7 64 64 64H384c35.3 0 64-28.7 64-64V384zm-16-88c-13.3 0-24-10.7-24-24s10.7-24 24-24s24 10.7 24 24s-10.7 24-24 24z"/></svg></span>
+                        </a>
+                        <a href="https://github.com/lubingtan/lubingtan.github.io" title="Git repository" aria-label="Git repository">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 496 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M165.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6zm-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3zm44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9zM244.8 8C106.1 8 0 113.3 0 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C428.2 457.8 496 362.9 496 252 496 113.3 383.5 8 244.8 8zM97.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1zm-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7zm32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1zm-11.4-14.7c-1.6 1-1.6 3.6 0 5.9 1.6 2.3 4.3 3.3 5.6 2.3 1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2z"/></svg></span>
+                        </a>
+                        <a href="https://github.com/lubingtan/lubingtan.github.io/edit/main/src/docs/Machine_Learning/Inference/vllm-production-stack.md" title="Suggest an edit" aria-label="Suggest an edit" rel="edit">
+                            <span class=fa-svg id="git-edit-button"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M421.7 220.3l-11.3 11.3-22.6 22.6-205 205c-6.6 6.6-14.8 11.5-23.8 14.1L30.8 511c-8.4 2.5-17.5 .2-23.7-6.1S-1.5 489.7 1 481.2L38.7 353.1c2.6-9 7.5-17.2 14.1-23.8l205-205 22.6-22.6 11.3-11.3 33.9 33.9 62.1 62.1 33.9 33.9zM96 353.9l-9.3 9.3c-.9 .9-1.6 2.1-2 3.4l-25.3 86 86-25.3c1.3-.4 2.5-1.1 3.4-2l9.3-9.3H112c-8.8 0-16-7.2-16-16V353.9zM453.3 19.3l39.4 39.4c25 25 25 65.5 0 90.5l-14.5 14.5-22.6 22.6-11.3 11.3-33.9-33.9-62.1-62.1L314.3 67.7l11.3-11.3 22.6-22.6 14.5-14.5c25-25 65.5-25 90.5 0z"/></svg></span>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="mdbook-search-wrapper" class="hidden">
+                    <form id="mdbook-searchbar-outer" class="searchbar-outer">
+                        <div class="search-wrapper">
+                            <input type="search" id="mdbook-searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="mdbook-searchresults-outer" aria-describedby="searchresults-header">
+                            <div class="spinner-wrapper">
+                                <span class=fa-svg id="fa-spin"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M304 48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zm0 416c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM48 304c26.5 0 48-21.5 48-48s-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48zm464-48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM142.9 437c18.7-18.7 18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zm0-294.2c18.7-18.7 18.7-49.1 0-67.9S93.7 56.2 75 75s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zM369.1 437c18.7 18.7 49.1 18.7 67.9 0s18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9z"/></svg></span>
+                            </div>
+                        </div>
+                    </form>
+                    <div id="mdbook-searchresults-outer" class="searchresults-outer hidden">
+                        <div id="mdbook-searchresults-header" class="searchresults-header"></div>
+                        <ul id="mdbook-searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('mdbook-sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('mdbook-sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#mdbook-sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="mdbook-content" class="content">
+                    <main>
+                        <h1 id="vllm-production-stack把-vllm-从单机引擎变成-k8s-集群服务"><a class="header" href="#vllm-production-stack把-vllm-从单机引擎变成-k8s-集群服务">vLLM Production Stack：把 vLLM 从单机引擎变成 K8s 集群服务</a></h1>
+<blockquote>
+<p><strong>页面基线（2026-12-02 调研）</strong>：上游 <code>vllm-project/production-stack</code>，本地 clone <code>.repos/production-stack</code>，<code>main@405a2fa</code>（2026-11-06）；最新 Helm chart <strong>0.1.14</strong>（2026-11-07 发布）。Router 的 LMCache extra 钉在 <code>vllm==0.32.0</code>、<code>lmcache==0.5.6</code>。项目按月发版，本文的数字、文件名和结论都以此基线为准。</p>
+</blockquote>
+<h2 id="tldr十条结论"><a class="header" href="#tldr十条结论">TL;DR：十条结论</a></h2>
+<ol>
+<li><strong>它是“参考实现“，不是推理引擎，也不是完整平台。</strong> 官方定义是 <em>vLLM’s reference system for K8S-native cluster-wide deployment</em>：在 vLLM 引擎之上补路由、KV cache 复用、可观测性、扩缩容和部署编排。技术上它是 a thin stack，不是 KServe/Dynamo 那种控制面。</li>
+<li><strong>核心价值是“不改业务代码，从 1 个 vLLM 副本扩到多模型/多副本集群“</strong>，并用 prefix/KV 感知路由把缓存命中率变成调度目标。vLLM 负责单机吞吐，Production Stack 负责“请求去哪个副本“。</li>
+<li><strong>三条部署路径并存</strong>：Helm（主线，绝大多数教程走它）、Operator/CRD（4 个 <code>v1alpha1</code> CRD，文档称“生产推荐“，但代码成熟度落后）、Gateway Inference Extension（agentgateway + InferencePool + llm-d EPP，<strong>替代</strong> vllm-router 的另一条路）。</li>
+<li><strong>Router 是 FastAPI/uvicorn 单进程，所有路由状态在进程内</strong>：hash ring、prefix trie、KV instance 映射、请求统计都不跨副本共享。默认 <code>replicaCount: 1</code>；在缺少共享状态的前提下，这基本是唯一安全值。扩到多副本会拆散 prefix/KV 亲和（roundrobin 计数也各自独立）。</li>
+<li><strong>路由有 8 种</strong>：<code>roundrobin</code>、<code>session</code>、<code>prefixaware</code>、<code>kvaware</code>、<code>loadaware</code>、<code>priority</code>、<code>disaggregated_prefill</code>、<code>disaggregated_prefill_orchestrated</code>。KV-aware 依赖 LMCache controller；prefix-aware 是 128 字符分块的近似 trie；两者都不感知缓存淘汰。</li>
+<li><strong>它把“代理“做得很薄</strong>：aiohttp 字节级透传 SSE，不解析流；默认失败重试次数是 <strong>0</strong>（<code>--max-instance-failover-reroute-attempts=0</code>）；只在拿到响应头之前能换后端，流开始后断流不会恢复。</li>
+<li><strong>可观测性是“够用的基线“</strong>：抓 vLLM 的 <code>/metrics</code>、自己暴露 <code>/metrics</code>、可选 <code>kube-prometheus-stack</code> 子 chart + Grafana dashboard + OTel。不是完整 SRE 平台：没有内置告警策略、SLO、审计。</li>
+<li><strong>Operator 是并行的实验线，不是已确立的唯一未来</strong>：<code>spec.enableRouter</code> 从未被读取、<code>status.activeRuntimes</code> 从未写入、LoRA <code>algorithm</code> 未生效、s3/http adapter 源未实现；文档口径与代码缺口要分开看。</li>
+<li><strong>真正的生产短板不在功能列表里</strong>：没有多租户/配额/限流、没有请求迁移、没有跨副本协调、没有官方可复现 benchmark、默认镜像 tag 是 <code>latest</code>。这些需要平台团队自己补。</li>
+<li><strong>选型一句话</strong>：要“最贴近 upstream vLLM 的轻量 K8s serving stack“选它；要集群级路由、KV locality、PD 编排和平台治理，看 llm-d / KServe（+llm-d）/ Dynamo；要开箱即用的多模型 serving，KServe/ModelMesh 更成熟。</li>
+</ol>
+<h2 id="1-项目画像"><a class="header" href="#1-项目画像">1. 项目画像</a></h2>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>项</th><th>事实（2026-12-02）</th></tr>
+</thead>
+<tbody>
+<tr><td>组织/仓库</td><td><code>vllm-project/production-stack</code>，2025-01-21 创建</td></tr>
+<tr><td>热度</td><td>2,748 stars、576 forks、325 open issues/PRs</td></tr>
+<tr><td>许可/语言</td><td>Apache-2.0；Python（router）+ Go（operator）+ Helm/YAML</td></tr>
+<tr><td>最新版本</td><td>chart <code>0.1.14</code>（2026-11-07）；release 节奏约 1–2 个月</td></tr>
+<tr><td>核心贡献者</td><td><code>ApostaC</code>(110)、<code>YuhanLiu11</code>(67)、<code>Shaoting-Feng</code>(54)、<code>ruizhang0101</code>(51)、<code>Hanchenli</code>(32)、<code>gaocegege</code>(16) 等</td></tr>
+<tr><td>文档</td><td><a href="https://docs.vllm.ai/projects/production-stack">https://docs.vllm.ai/projects/production-stack</a>（Sphinx）</td></tr>
+<tr><td>依赖基线</td><td>LMCache extra 钉 <code>vllm==0.32.0</code>、<code>lmcache==0.5.6</code>；Python ≥3.12</td></tr>
+<tr><td>运营节奏</td><td>双周社区会议；2026 roadmap 在 issue #855</td></tr>
+</tbody>
+</table>
+</div>
+<p><strong>出身决定气质</strong>：核心维护者来自 LMCache 团队（UChicago 体系），所以这条栈的差异化能力几乎都围绕 <strong>KV cache</strong>——offload、共享、prefix/KV-aware 路由、PD 分离。它不是 vLLM 官方“产品部门“做的商业发行版，而是研究团队维护的 upstream 参考实现；这解释了它“功能很多、文档很全、但边界和不一致也不少“的特点。</p>
+<h3 id="三个容易混淆的概念"><a class="header" href="#三个容易混淆的概念">三个容易混淆的概念</a></h3>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>概念</th><th>是什么</th><th>与本文的关系</th></tr>
+</thead>
+<tbody>
+<tr><td><strong>vLLM</strong></td><td>单机推理引擎：PagedAttention、continuous batching、OpenAI API</td><td>Production Stack 的下层依赖，不是替代</td></tr>
+<tr><td><strong>vLLM Production Stack</strong></td><td>在 vLLM 之上组织集群 serving 的参考栈</td><td>本文主角</td></tr>
+<tr><td><strong>llm-d / KServe / Dynamo</strong></td><td>更上层的 serving stack / 平台 / 性能系统</td><td>竞争或组合关系，见 §11</td></tr>
+</tbody>
+</table>
+</div>
+<p>一个常见误解是“装了 Production Stack 就有一个生产平台“。准确说法是：<strong>它给你一套可运行的参考拓扑和一组可复用的组件，治理、SLA、多租户、成本这些平台能力仍然缺位</strong>。</p>
+<h2 id="2-定位薄参考栈"><a class="header" href="#2-定位薄参考栈">2. 定位：薄参考栈</a></h2>
+<h3 id="21-它补了什么"><a class="header" href="#21-它补了什么">2.1 它补了什么</a></h3>
+<p>vLLM 单机引擎已经解决了“一张/几张 GPU 上如何高吞吐推理“。一旦副本数 &gt; 1，就会出现新问题：</p>
+<ul>
+<li>请求应该发到哪个副本？——<strong>路由</strong></li>
+<li>相同前缀/多轮对话能否复用 KV？——<strong>prefix/KV-aware routing + LMCache</strong></li>
+<li>副本挂了/扩缩容了，路由表怎么更新？——<strong>K8s service discovery</strong></li>
+<li>每个副本的 TTFT、queue、KV 使用率怎么看？——<strong>Prometheus/Grafana</strong></li>
+<li>流量涨了怎么扩？——<strong>HPA/KEDA</strong></li>
+<li>多模型、LoRA、PD 分离、Ray 多节点怎么编排？——<strong>Helm chart / CRD</strong></li>
+</ul>
+<p>Production Stack 把这些做成“能跑起来的默认组合“，而不是发明新引擎。</p>
+<h3 id="22-它不做什么"><a class="header" href="#22-它不做什么">2.2 它不做什么</a></h3>
+<ul>
+<li><strong>不做推理优化</strong>：continuous batching、CUDA graph、量化、attention kernel 都归 vLLM。</li>
+<li><strong>不做模型生命周期平台</strong>：没有模型版本、灰度、回滚、数据血缘（KServe 的领域）。</li>
+<li><strong>不做多租户治理</strong>：没有 tenant、quota、rate limit、计费、审计。</li>
+<li><strong>不做跨集群调度</strong>：单 K8s 集群内的 serving stack；多集群/多地域不在范围。</li>
+<li><strong>不保证请求不丢</strong>：没有请求迁移、没有持久化队列、没有 exactly-once。</li>
+</ul>
+<blockquote>
+<p><strong>判断</strong>：把它当成“vLLM 的集群化参考实现 + 一组可抄的运维模式“最准确；当成“生产平台“会失望。</p>
+</blockquote>
+<h3 id="23-三条部署路径"><a class="header" href="#23-三条部署路径">2.3 三条部署路径</a></h3>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>路径</th><th>入口</th><th>适用</th><th>成熟度</th></tr>
+</thead>
+<tbody>
+<tr><td><strong>Helm</strong></td><td><code>helm install vllm vllm/vllm-stack -f values.yaml</code></td><td>默认；单集群、多模型、快速验证</td><td>主线，教程/CI 最完整</td></tr>
+<tr><td><strong>Operator/CRD</strong></td><td><code>kubectl create -f operator/config/default.yaml</code></td><td>想要 K8s 原生声明式管理</td><td><code>v1alpha1</code>，功能缺口多</td></tr>
+<tr><td><strong>Gateway Inference Extension</strong></td><td>agentgateway + InferencePool + llm-d EPP</td><td>已有 Gateway API/llm-d 体系</td><td>示例级，版本全 pin 死</td></tr>
+</tbody>
+</table>
+</div>
+<p>三条路径不是叠加关系：GIE 路径<strong>不部署 vllm-router</strong>，它用 llm-d 的 EPP 做 endpoint picker；Helm 与 Operator 则是“同一套组件的两种编排方式“，但 values/CRD 字段并不完全对齐。</p>
+<h2 id="3-架构总览"><a class="header" href="#3-架构总览">3. 架构总览</a></h2>
+<pre class="mermaid">flowchart TB
+  C["OpenAI 客户端&lt;br/&gt;/v1/chat/completions"] --&gt; R["vllm-router&lt;br/&gt;FastAPI 单进程 :8000"]
+  R --&gt;|"model=llama-8b"| E1["vLLM engine A"]
+  R --&gt;|"model=llama-8b"| E2["vLLM engine B"]
+  R --&gt;|"model=qwen-32b"| E3["vLLM engine C"]
+  E1 &lt;--&gt; L["LMCache / cache server"]
+  E2 &lt;--&gt; L
+  R -.-&gt;|"kvaware: Lookup / QueryInst"| LC["LMCache controller&lt;br/&gt;ZMQ"]
+  LC --- E1
+  LC --- E2
+  P["Prometheus"] --&gt;|"scrape /metrics"| R
+  P --&gt; E1
+  P --&gt; E3
+  G["Grafana"] --&gt; P
+</pre>
+
+<h3 id="31-helm-chart-装了什么"><a class="header" href="#31-helm-chart-装了什么">3.1 Helm chart 装了什么</a></h3>
+<p><code>vllm-stack</code> chart 的 values 顶层就是组件清单：</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>values 段</th><th>渲染出的对象</th></tr>
+</thead>
+<tbody>
+<tr><td><code>servingEngineSpec</code></td><td>每个 <code>modelSpec</code> 一个 Deployment + Service + PVC；可注入 LoRA sidecar、RayCluster</td></tr>
+<tr><td><code>routerSpec</code></td><td>router Deployment + Service（+ 可选 HPA、Ingress、HTTPRoute、PDB、ServiceMonitor）</td></tr>
+<tr><td><code>cacheserverSpec</code></td><td>LMCache cache server Deployment + Service</td></tr>
+<tr><td><code>loraAdapters</code> / <code>loraController</code></td><td>LoRA adapter CR + controller Deployment（默认关闭）</td></tr>
+<tr><td><code>sharedPvcStorage</code></td><td>多模型共享 PVC/PV</td></tr>
+<tr><td><code>kube-prometheus-stack</code> / <code>prometheus-adapter</code> / <code>k8s-aibom</code></td><td>可选子 chart</td></tr>
+<tr><td><code>grafanaDashboards</code></td><td>vLLM、router、LMCache 三套 dashboard ConfigMap</td></tr>
+<tr><td><code>extraObjects</code></td><td>任意额外 K8s 对象逃生口</td></tr>
+</tbody>
+</table>
+</div>
+<p>chart 还带 RBAC、Secret（<code>vllmApiKey</code>/<code>hf_token</code>）、PDB、KEDA <code>ScaledObject</code>、RayCluster、Ingress/HTTPRoute 等模板。<strong>它不是一个简单 Deployment chart，而是一个“小平台“的编排包</strong>——这也是 values 有 1,100+ 行的原因。</p>
+<h3 id="32-默认值里的坑"><a class="header" href="#32-默认值里的坑">3.2 默认值里的坑</a></h3>
+<ul>
+<li>默认引擎镜像 <code>lmcache/vllm-openai:latest</code>、router 镜像 <code>lmcache/lmstack-router:latest</code>，且 <code>imagePullPolicy: Always</code>：<strong>不可复现</strong>，生产必须 pin tag/digest。</li>
+<li><code>modelSpec</code> 示例里 <code>requestGPUType: "nvidia.com/mig-4g.71gb"</code>：在没有 MIG 的集群上会 Pending；普通整卡要显式改成 <code>nvidia.com/gpu</code>。</li>
+<li><code>runtimeClassName</code> 默认 <code>nvidia</code>：集群没装 NVIDIA runtime class 时会创建失败。</li>
+<li><code>routerSpec.routingLogic</code> 的 <code>values.schema.json</code> enum 只有 6 种，<strong>不含 <code>loadaware</code> 和 <code>priority</code></strong>；而教程 17/26 用 <code>--set routerSpec.routingLogic=loadaware</code> 切换。<code>helm lint</code> 会直接报错；教程 17/26 的 <code>--set</code> 与 schema 不一致（本机 Helm v4 的 template/install –dry-run 未触发校验，见 §9）。</li>
+<li>chart version 与 app 版本没有强绑定；<code>0.1.14</code> 是 chart 版本，不等于 vLLM 版本。</li>
+</ul>
+<h2 id="4-一次请求的完整链路"><a class="header" href="#4-一次请求的完整链路">4. 一次请求的完整链路</a></h2>
+<p>以 <code>/v1/chat/completions</code> 为例，router 内部（<code>src/vllm_router/</code>）大致是：</p>
+<ol>
+<li><strong>入口</strong>：<code>main_router.py</code> 注册路由；<code>check_semantic_cache()</code> 先看语义缓存（实验特性，默认关），命中直接返回。</li>
+<li><strong>解析</strong>：取 <code>X-Request-Id</code> 或生成 uuid；body 非合法 JSON → 400；缺 <code>model</code> → 400。</li>
+<li><strong>模型解析</strong>：<code>--static-aliases</code> 做别名替换并重写 body；若命中外部 provider（OpenAI/Anthropic 等），直接走 provider adapter，不经过本地引擎。</li>
+<li><strong>端点筛选</strong>：从 service discovery 拿全部端点，过滤 <code>requested_model in endpoint.model_names and not endpoint.sleep</code>；<code>?id=&lt;engine-id&gt;</code> 可强制指定引擎。</li>
+<li><strong>路由</strong>：按 8 种 <code>routing-logic</code> 选 URL（见 §5）。</li>
+<li><strong>代理</strong>：aiohttp 请求后端，<code>ClientTimeout(total=None)</code>；<code>iter_any()</code> <strong>字节级透传</strong>，不解析 SSE；剔除 hop-by-hop、<code>content-length</code>、<code>content-encoding</code> 等头；以 <code>StreamingResponse</code> 返回。</li>
+<li><strong>统计</strong>：首 token 时更新 TTFT；非流式响应会缓冲完整 body 解析 <code>usage</code>；语义缓存写入；<code>post_request</code> callback 以 BackgroundTask 执行。</li>
+<li><strong>失败</strong>：默认 <code>max_attempts = 0 + 1</code>，只试一次；只有“还没拿到响应头“的异常才会把该 URL 加入 <code>error_urls</code> 并对剩余端点重路由；流开始后断流不会切换；无退避。</li>
+<li><strong>取消</strong>：没有显式 <code>is_disconnected()</code> 检查；客户端断开时 Starlette 关闭生成器，<code>finally</code> 里释放 in-flight 计数。</li>
+<li><strong>鉴权</strong>：router <strong>没有鉴权中间件</strong>；它把客户端请求头（含 <code>Authorization</code>）原样转发给引擎，由 vLLM 的 <code>--api-key</code> 校验。<code>VLLM_API_KEY</code> 环境变量只用于 router 自己探活、<code>/sleep</code>、<code>/wake_up</code>。</li>
+</ol>
+<h3 id="41-端点与健康"><a class="header" href="#41-端点与健康">4.1 端点与健康</a></h3>
+<p>router 自己暴露：</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>端点</th><th>用途</th></tr>
+</thead>
+<tbody>
+<tr><td><code>/v1/models</code></td><td>聚合所有后端的模型列表（含别名）</td></tr>
+<tr><td><code>/engines</code></td><td>引擎 id、serving models、创建时间</td></tr>
+<tr><td><code>/health</code></td><td>discovery/scraper 任一 down → 503；动态配置时附带当前配置</td></tr>
+<tr><td><code>/metrics</code></td><td>自己的 Prometheus 指标（含 <code>vllm:*</code> 兼容名）</td></tr>
+<tr><td><code>/version</code></td><td>router 版本</td></tr>
+<tr><td><code>/sleep</code> <code>/wake_up</code> <code>/is_sleeping</code></td><td>代理到指定引擎的 vLLM sleep API</td></tr>
+</tbody>
+</table>
+</div>
+<p>转发端点远不止 chat/completions：embeddings、pooling、tokenize/detokenize、rerank、score、audio/transcriptions、images、responses、messages、files/batches（实验）都在 <code>main_router.py</code> 里。</p>
+<h3 id="42-服务发现"><a class="header" href="#42-服务发现">4.2 服务发现</a></h3>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>模式</th><th>端点 URL</th><th>机制</th><th>备注</th></tr>
+</thead>
+<tbody>
+<tr><td><code>static</code></td><td><code>http://host:port</code></td><td>逗号列表；可开启真实请求健康检查</td><td>适合外部/裸机引擎</td></tr>
+<tr><td><code>k8s</code> + <code>pod-ip</code></td><td><code>http://pod_ip:port</code></td><td>watch pods（label selector），检查所有容器 ready、非 terminating</td><td><strong>KV-aware/PD 首选</strong>，能映射 instance→IP</td></tr>
+<tr><td><code>k8s</code> + <code>service-name</code></td><td><code>http://svc:port</code></td><td>watch services + Endpoints 就绪子集</td><td>无法做 KV/PD 精细路由</td></tr>
+<tr><td><code>external-only</code></td><td>无本地端点</td><td>仅外部 provider</td><td>纯网关模式</td></tr>
+</tbody>
+</table>
+</div>
+<p>sleep 的处理很细：只有容器命令含 <code>--enable-sleep-mode</code> 时才查 <code>/is_sleeping</code>；<code>/sleep</code> 成功后给 pod/service 打 <code>sleeping=true</code> 标签；路由时过滤掉 sleeping 端点。这是“按需缩容到 0 但保留进程“的基础。</p>
+<h2 id="5-路由算法矩阵"><a class="header" href="#5-路由算法矩阵">5. 路由算法矩阵</a></h2>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>算法</th><th>决策信号</th><th>状态</th><th>关键参数</th><th>回退行为</th></tr>
+</thead>
+<tbody>
+<tr><td><code>roundrobin</code></td><td>计数器</td><td>进程内</td><td>无</td><td>空端点抛错</td></tr>
+<tr><td><code>session</code></td><td>一致性哈希环</td><td>进程内</td><td><code>--session-key</code>（必填）</td><td>无 session → 最低 QPS</td></tr>
+<tr><td><code>prefixaware</code></td><td>HashTrie 最长前缀</td><td>进程内</td><td><code>--prefix-min-match-length</code></td><td>低于阈值 → 最少 in-flight + 随机</td></tr>
+<tr><td><code>kvaware</code></td><td>LMCache controller 的 matched_tokens</td><td>controller</td><td><code>--kv-aware-threshold</code>(2000)、controller 端口</td><td>未命中/不达阈值 → session 或最低 QPS</td></tr>
+<tr><td><code>loadaware</code></td><td>cache 收益 − β×相对负载</td><td>controller + 实时请求统计</td><td><code>--loadaware-beta</code> / <code>LOADAWARE_BETA</code>(1.0)</td><td>lookup 异常回退</td></tr>
+<tr><td><code>priority</code></td><td>请求头/body 的优先级</td><td>进程内</td><td><code>--priority-*</code> 四个参数</td><td>高优先 → 最少 in-flight；其余 roundrobin</td></tr>
+<tr><td><code>disaggregated_prefill</code></td><td>model label 分 P/D，<code>max_tokens==1</code> 猜阶段</td><td>进程内</td><td><code>--prefill/decode-model-labels</code></td><td>直接取第一个</td></tr>
+<tr><td><code>disaggregated_prefill_orchestrated</code></td><td>label 分 P/D，router 串 P→D</td><td>进程内</td><td>同上</td><td>缺角色 → 503</td></tr>
+</tbody>
+</table>
+</div>
+<h3 id="51-roundrobin--session"><a class="header" href="#51-roundrobin--session">5.1 roundrobin / session</a></h3>
+<p>最简单也最稳的两种。roundrobin 以“排序后的端点元组“为 key 维护计数器；session 用 <code>uhashring</code>，session id 从 header 或 body 的 <code>--session-key</code> 取。没有 session id 时退化为最低 QPS（优先没有统计的 URL）。</p>
+<blockquote>
+<p>注意：<code>session</code> 的哈希环是确定性的，多 router 副本在端点集合一致时<strong>可能</strong>得到相同映射；但 prefix trie/KV 映射/请求计数是进程内的，多副本一定分叉。</p>
+</blockquote>
+<h3 id="52-prefixaware近似前缀树"><a class="header" href="#52-prefixaware近似前缀树">5.2 prefixaware：近似前缀树</a></h3>
+<ul>
+<li><code>HashTrie</code>：xxhash64 按 <strong>128 字符</strong>分块，不是 token 级；块边界与 tokenizer 不对齐。</li>
+<li>只记录“这个前缀曾路由到哪些端点“，不感知 eviction；代码注释明确“假设没有 prefix cache 淘汰“。</li>
+<li>匹配长度低于 <code>--prefix-min-match-length</code>（默认 0，即关闭）时，回退到最少 in-flight + 随机，但仍把 prompt 插入 trie，让后续轮次能命中。</li>
+<li>适合多轮对话/system prompt 高度重复的 workload；对“缓存已满被淘汰“或“前缀相似但 token 不同“会误判。</li>
+</ul>
+<h3 id="53-kvaware问-lmcache谁有这段-kv"><a class="header" href="#53-kvaware问-lmcache谁有这段-kv">5.3 kvaware：问 LMCache“谁有这段 KV“</a></h3>
+<p>这是整条栈最有辨识度的算法：</p>
+<ol>
+<li>router 在进程内起 <code>LMCacheControllerManager</code>，绑定 ZMQ 的 pull/reply/heartbeat 三类 socket，独立线程 + event loop 跑 <code>start_all()</code>。</li>
+<li>请求到来时，本地 <code>AutoTokenizer.from_pretrained(model).encode(prompt)</code>；失败则同步 POST 后端 <code>/tokenize</code>（阻塞，10s 超时）。</li>
+<li>发 <code>LookupMsg(tokens)</code> → controller 返回 <code>layout_info = {instance_id: (backend_type, matched_tokens)}</code>。</li>
+<li>对未映射的端点发 <code>QueryInstMsg(ip)</code>，建立 <code>instance_id → url</code> 桥。</li>
+<li>取 <code>matched_tokens</code> 最大的 holder；若 <code>matched_tokens &lt; max(len(tokens) - threshold, 0)</code> 则回退到 session/QPS。</li>
+</ol>
+<p><strong>硬前提与坑</strong>：</p>
+<ul>
+<li>需要 <code>lmcache</code> 包；缺包时启动不报错，首个请求才 <code>NameError</code>（import 被 <code>except ImportError: pass</code> 吞掉）。</li>
+<li>依赖 LMCache controller 和 workers 正常注册；controller 挂了会持续回退。</li>
+<li><strong>chat completions 未处理</strong>：Kvaware 分支只读 <code>request_json["prompt"]</code>，<code>messages</code> 请求得到空串 → 必然 miss 并回退（代码里有 TODO）。<code>loadaware</code> 的 <code>tokenize_prompt</code> 已支持 messages，这是两套实现的一个真实差异。</li>
+<li>阈值 2000 的语义是“未命中部分 &lt; 2000 token 就接受“，不是“至少命中 2000“。</li>
+</ul>
+<h3 id="54-loadawarecache-收益-vs-实时负载"><a class="header" href="#54-loadawarecache-收益-vs-实时负载">5.4 loadaware：cache 收益 vs 实时负载</a></h3>
+<p>公式（文档与代码一致）：</p>
+<pre><code class="language-text">score(i) = matched_tokens(i) / prompt_tokens - beta * relative_load(i)
+relative_load(i) = (load(i) - mean_load) / max(1, mean_load)
+load(i) = in_prefill_requests(i) + in_decoding_requests(i)
+</code></pre>
+<p>设计上两个归一化很关键：cache 收益按 prompt 比例归一（0–1），负载按全 fleet 均值归一（0 = 平均，+1 = 两倍均值）。<code>beta=0</code> 退化为 cache-only，<code>beta</code> 很大接近 least-loaded，默认 1.0。它解决的是“热门前缀把一台打满、其他闲着“的问题；代价是要额外维护实时 in-flight 计数（router 本地，非抓取，无 30s 窗口）。</p>
+<h3 id="55-priority把-slo-带进路由"><a class="header" href="#55-priority把-slo-带进路由">5.5 priority：把 SLO 带进路由</a></h3>
+<ul>
+<li><code>priority</code> 是整数，<strong>越小越高</strong>（沿用 vLLM 约定）。</li>
+<li>取值顺序：<code>--priority-header</code>(默认 <code>x-request-priority</code>) → <code>--priority-field</code>(默认 body <code>priority</code>) → <code>--priority-default</code>(0)。</li>
+<li><code>priority &lt; --priority-threshold</code> 的请求走<strong>最少 in-flight 引擎</strong>；其余 roundrobin 覆盖所有引擎（包括最闲的，不预留）。</li>
+<li>router 把 priority 注入 body；只有引擎启动时加了 <code>--scheduling-policy priority</code>，vLLM 才会在引擎内抢占，否则该字段是安全 no-op。</li>
+</ul>
+<p>这不是完整的租户配额/公平调度，只是“两个优先级档 + 引擎内抢占“的轻量方案。</p>
+<h3 id="56-两种-pd-分离"><a class="header" href="#56-两种-pd-分离">5.6 两种 PD 分离</a></h3>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th></th><th>LMCache 版</th><th>Router-orchestrated 版</th></tr>
+</thead>
+<tbody>
+<tr><td>KV 传输</td><td>LMCache + NIXL</td><td>任意 vLLM <code>kv_connector</code>（NIXL/NCCL）</td></tr>
+<tr><td>router 角色</td><td>透明转发；客户端发两次请求</td><td>router 串 P→D，转发 <code>kv_transfer_params</code></td></tr>
+<tr><td>阶段判断</td><td><code>max_tokens == 1</code> 认为是 prefill</td><td>显式 prefill/decode 调用</td></tr>
+<tr><td>额外开销</td><td>客户端两次调用</td><td>多一次 router→prefill HTTP RTT</td></tr>
+<tr><td>适用</td><td>已用 LMCache 的 GPU 集群</td><td>想复用任意 kv_connector 的后端</td></tr>
+</tbody>
+</table>
+</div>
+<p>两条路都要求 prefill/decode 分别打 label（<code>--prefill-model-labels</code> / <code>--decode-model-labels</code>），且 PD 的收益强依赖 prompt 长度、并发形状、KV 传输带宽（NVLink/RDMA）。短上下文、低并发、同构硬件上 PD 往往是负收益。</p>
+<h2 id="6-部署路径-ahelm主线"><a class="header" href="#6-部署路径-ahelm主线">6. 部署路径 A：Helm（主线）</a></h2>
+<h3 id="61-最小部署"><a class="header" href="#61-最小部署">6.1 最小部署</a></h3>
+<pre><code class="language-bash">helm repo add vllm https://vllm-project.github.io/production-stack
+helm install vllm vllm/vllm-stack -f tutorials/assets/values-01-minimal-example.yaml
+kubectl port-forward svc/vllm-router-service 30080:80
+curl http://localhost:30080/v1/models
+</code></pre>
+<p>本地 chart 开发则：</p>
+<pre><code class="language-bash">git clone https://github.com/vllm-project/production-stack
+cd production-stack
+helm dependency build helm
+helm install vllm helm -f tutorials/assets/values-01-minimal-example.yaml
+</code></pre>
+<h3 id="62-values-的组织方式"><a class="header" href="#62-values-的组织方式">6.2 values 的组织方式</a></h3>
+<p>一个 modelSpec 就是一个模型的 Deployment 组：</p>
+<pre><code class="language-yaml">servingEngineSpec:
+  modelSpec:
+    - name: llama3
+      repository: lmcache/vllm-openai
+      tag: &lt;pin-a-tag&gt;
+      modelURL: meta-llama/Llama-3.1-8B-Instruct
+      replicaCount: 2
+      requestCPU: 10
+      requestMemory: 32Gi
+      requestGPU: 1
+      requestGPUType: nvidia.com/gpu
+      pvcStorage: 50Gi
+      vllmConfig:
+        tensorParallelSize: 1
+        gpuMemoryUtilization: 0.9
+        maxModelLen: 16384
+        enablePrefixCaching: true
+        extraArgs: ["--trust-remote-code"]
+      lmcacheConfig:
+        enabled: true
+        cpuOffloadingBufferSize: "30"
+        instanceId: "llama3-0"
+</code></pre>
+<p>router 侧：</p>
+<pre><code class="language-yaml">routerSpec:
+  enableRouter: true
+  replicaCount: 1          # 不要轻易 &gt;1，见 §5
+  serviceDiscovery: k8s
+  k8sServiceDiscoveryType: pod-ip
+  routingLogic: kvaware
+  engineScrapeInterval: 15
+  requestStatsWindow: 60
+  lmcacheControllerPort: 9000
+  serviceMonitor:
+    enabled: true
+  resources:
+    requests: {cpu: 1, memory: 2Gi}
+    limits: {memory: 4Gi}
+</code></pre>
+<h3 id="63-多模型与-lora"><a class="header" href="#63-多模型与-lora">6.3 多模型与 LoRA</a></h3>
+<ul>
+<li>多模型：<code>modelSpec[]</code> 每项独立 Deployment/Service/PVC；router 按请求 <code>model</code> 字段路由。每个引擎仍是一个基础模型（可挂多个 LoRA adapter），不要指望一个 vLLM 进程同时服务多个全量模型。</li>
+<li>LoRA：<code>enableLoRA: true</code> + <code>maxLoras</code>；chart 可注入 sidecar（负责从 HuggingFace 下载 adapter 到 PVC）和 <code>lora-controller</code>（监听 <code>LoraAdapter</code> CR，调用 vLLM <code>/v1/load_lora_adapter</code>）。<code>loraAdapters[]</code> 是声明式入口；默认 <code>loraController.enableLoraController=false</code>，要显式打开。</li>
+<li>注意 <code>maxLoras</code>（vLLM 单 batch 上限）与 <code>adapterSource.maxAdapters</code>（单次批量加载上限）不是一回事。</li>
+</ul>
+<h3 id="64-ray-多节点--张量并行"><a class="header" href="#64-ray-多节点--张量并行">6.4 Ray 多节点 / 张量并行</a></h3>
+<ul>
+<li>单 Pod 多卡：<code>vllmConfig.tensorParallelSize: N</code> + <code>requestGPU: N</code> + <code>shmSize</code>（chart 会挂 <code>/dev/shm</code>）。</li>
+<li>多节点：<code>raySpec.enabled: true</code> 渲染 KubeRay <code>RayCluster</code>，head/worker 资源分别配置；适合单机放不下的大模型 pipeline parallel。</li>
+<li>教程 15 有 pipeline parallel 示例；但 Ray 路径的运维复杂度明显高于单 Pod。</li>
+</ul>
+<h3 id="65-自动扩缩容"><a class="header" href="#65-自动扩缩容">6.5 自动扩缩容</a></h3>
+<p>两条线：</p>
+<ul>
+<li><strong>router HPA</strong>：<code>routerSpec.autoscaling.enabled</code>，按 CPU 扩；但 router 多副本会拆散亲和（§5），一般不建议扩。</li>
+<li><strong>engine KEDA</strong>：<code>modelSpec[].keda.enabled</code> + Prometheus trigger（<code>vllm:num_requests_waiting</code> 等），chart 渲染 <code>ScaledObject</code>；支持 <code>minReplicaCount: 0</code>（scale-to-zero）+ <code>idleReplicaCount</code>。CRD 路径的 <code>VLLMRuntime.autoscalingConfig</code> 也生成 KEDA ScaledObject，支持 scaleUp/scaleDown policy 和 <code>scaleToZeroDelaySeconds</code>。</li>
+</ul>
+<p>KEDA 的坑：GPU 节点扩容慢（分钟级），scale-to-zero 后冷启动要重新加载模型；把 <code>cooldownPeriod</code> 设得太短会导致抖动。生产上通常配合 warm pool 或 minReplicas≥1。</p>
+<h3 id="66-可观测性"><a class="header" href="#66-可观测性">6.6 可观测性</a></h3>
+<ul>
+<li><code>servingEngineSpec.serviceMonitor.enabled: true</code> + <code>routerSpec.serviceMonitor.enabled: true</code> 让 Prometheus 抓指标。</li>
+<li><code>kube-prometheus-stack.enabled: true</code> 一键装 Prometheus/Grafana；已有 Prometheus 时只开 ServiceMonitor。</li>
+<li>dashboard：vLLM 总览、单模型、LMCache 三套；指标包括可用实例数、请求延迟、TTFT、running/pending 请求、GPU KV 使用率、KV 命中率。</li>
+<li>OTel：<code>routerSpec.otel.endpoint</code> 打开 OTLP gRPC tracing，span 覆盖 router 入口和后端调用，W3C 上下文向下游注入。</li>
+<li>缺口：没有内置告警规则/SLO/审计；<code>healthy_pods_total</code> 恒为 1（字段从未置 False），不能当真实健康度用。</li>
+</ul>
+<h3 id="67-升级与回滚"><a class="header" href="#67-升级与回滚">6.7 升级与回滚</a></h3>
+<ul>
+<li><code>helm upgrade vllm vllm/vllm-stack -f values.yaml</code>；chart 版本与镜像 tag 要一起 pin。</li>
+<li>升级前确认 vLLM 参数兼容（router 依赖 <code>vllm==0.32.0</code> 的 metrics 名和 API；vLLM 改名/改语义会破坏 dashboard 和统计）。</li>
+<li>回滚用 <code>helm rollback</code>；但 PVC/模型缓存不会自动回滚，模型格式/权重变更要单独验证。</li>
+</ul>
+<h2 id="7-部署路径-boperatorcrd"><a class="header" href="#7-部署路径-boperatorcrd">7. 部署路径 B：Operator/CRD</a></h2>
+<h3 id="71-四个-crd"><a class="header" href="#71-四个-crd">7.1 四个 CRD</a></h3>
+<p>组 <code>production-stack.vllm.ai</code>，版本仅 <code>v1alpha1</code>，全部 namespaced：</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>CRD</th><th>作用</th><th>创建的对象</th><th>状态</th></tr>
+</thead>
+<tbody>
+<tr><td><code>VLLMRuntime</code></td><td>一个 vLLM 模型运行时</td><td>Service、PVC、ConfigMap、Deployment、KEDA ScaledObject</td><td>有 scale subresource</td></tr>
+<tr><td><code>VLLMRouter</code></td><td>一个 router 实例</td><td>SA、Role、RoleBinding、Service、Deployment</td><td><code>status.activeRuntimes</code> 未写</td></tr>
+<tr><td><code>CacheServer</code></td><td>LMCache server</td><td>Deployment、Service</td><td>简单</td></tr>
+<tr><td><code>LoraAdapter</code></td><td>一个 LoRA adapter 的加载/卸载</td><td>不建 K8s 对象，直接调 vLLM API</td><td>有 finalizer</td></tr>
+</tbody>
+</table>
+</div>
+<p><code>VLLMRuntime</code> 的 spec 基本是 Helm <code>modelSpec</code> 的镜像：<code>model</code>（modelURL、HF token、LoRA/tool、maxModelLen、dtype）、<code>vllmConfig</code>（TP、GPU 利用率、maxLoras、extraArgs、v1、env）、<code>lmCacheConfig</code>、<code>storageConfig</code>、<code>deploymentConfig</code>（副本、资源、镜像、sidecar、shmSize）、<code>autoscalingConfig</code>。</p>
+<h3 id="72-协调方式与边界"><a class="header" href="#72-协调方式与边界">7.2 协调方式与边界</a></h3>
+<ul>
+<li>controller-runtime 标准 <code>For(CR) + Owns(...)</code>；Get→Create→Requeue，或 <code>xxxNeedsUpdate</code>→Update。</li>
+<li><strong>没有 webhook</strong>：只构造了 <code>webhook.NewServer</code>，没有任何 <code>SetupWebhookWithManager</code>；defaulting/validation 靠 CRD schema，不靠 admission。</li>
+<li><strong>VLLMRouter 不读 VLLMRuntime</strong>：它只用 <code>k8sLabelSelector</code> + Pod label 做服务发现，两侧通过 label 耦合，无 ownerReference/状态联动。sample 里 router 的 selector 是 <code>app=vllmruntime-sample</code>，需要和 Runtime 创建的 Pod label 对上。</li>
+<li><code>enableRouter</code> 字段从未被读取；controller 总是创建 router。<code>status.activeRuntimes</code> 从未写入。LoRA 的 <code>algorithm</code> 字段（default/ordered/equalized）实际未生效；s3/http adapter 源返回 “not implemented yet”。</li>
+<li><code>VLLMRouter.routingLogic</code> 的 CRD enum 只有 <code>roundrobin;session;prefixaware;kvaware</code>，不支持 loadaware/priority/disagg。</li>
+</ul>
+<h3 id="73-为什么文档说生产推荐"><a class="header" href="#73-为什么文档说生产推荐">7.3 为什么文档说“生产推荐“</a></h3>
+<p><code>docs/source/deployment/crd.rst</code> 明确写 <em>“This deployment method is recommended for production environments”</em>。理由成立的部分：CRD 更符合 GitOps、生命周期由 controller 管、scale subresource 可接 HPA、资源关系显式。</p>
+<p>但代码现状不支持“唯一生产控制面“的说法：</p>
+<ul>
+<li>只有 <code>v1alpha1</code>，无 webhook，无 conversion；</li>
+<li>关键字段未实现/未生效（上面列的）；</li>
+<li>官方 README、quickstart、绝大多数教程仍以 Helm 为主；</li>
+<li>operator 镜像 <code>lmcache/production-stack-operator:latest</code> 浮动 tag。</li>
+</ul>
+<blockquote>
+<p><strong>判断</strong>：把 Operator 当成“可用的声明式封装（alpha）“，适合已经深度使用 CRD/GitOps 且能接受字段缺口的团队；不要把“文档推荐“当成“功能完备”。</p>
+</blockquote>
+<h2 id="8-部署路径-cgateway-inference-extension"><a class="header" href="#8-部署路径-cgateway-inference-extension">8. 部署路径 C：Gateway Inference Extension</a></h2>
+<p>这条路径的请求链是：</p>
+<pre><code class="language-text">Client -&gt; agentgateway -&gt; HTTPRoute -&gt; InferencePool
+                                      -&gt; llm-d Router EPP -&gt; vLLM Pod
+</code></pre>
+<ul>
+<li><strong>Gateway API</strong> 提供 Gateway/HTTPRoute；<strong>Inference Extension</strong> 定义 <code>InferencePool</code> 契约与 EPP（Endpoint Picker）扩展点；<strong>agentgateway</strong> 是数据面；<strong>llm-d Router</strong> chart 生成 InferencePool、EPP Deployment/Service、RBAC 和 HTTPRoute。</li>
+<li>版本全部 pin 死：Gateway API <code>v1.6.0</code>、Inference Extension <code>v1.5.0</code>、agentgateway <code>v1.4.1</code>、llm-d Router <code>v0.9.0</code>。</li>
+<li>它<strong>不部署 vllm-router</strong>，也不使用 vllm-router 的 KV/prefix 逻辑；EPP 自己的 picker 决定后端。两者是替代关系。</li>
+<li>如果你只是想在 vllm-router 前面加 Gateway API Ingress，那是教程 22 的事，与这条路径不同。</li>
+</ul>
+<p>适合：已经有 Gateway API/llm-d 体系、想要标准 <code>InferencePool</code> 契约、愿意跟随上游版本矩阵的团队。不适合：想一条 <code>helm install</code> 就完事的小集群。</p>
+<h2 id="9-能力前提与成熟度"><a class="header" href="#9-能力前提与成熟度">9. 能力、前提与成熟度</a></h2>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>能力</th><th>前提</th><th>成熟度</th><th>备注</th></tr>
+</thead>
+<tbody>
+<tr><td>多模型路由</td><td><code>modelSpec[]</code> + router</td><td>稳定</td><td>最常用</td></tr>
+<tr><td>副本级负载均衡</td><td>无需额外组件</td><td>稳定</td><td>roundrobin/session</td></tr>
+<tr><td>KV offload（CPU/disk）</td><td>LMCache</td><td>可用</td><td>需调 buffer 大小</td></tr>
+<tr><td>共享 KV cache</td><td>cache server + remote URL</td><td>可用</td><td>跨节点依赖网络</td></tr>
+<tr><td>prefix-aware routing</td><td>无</td><td>可用</td><td>近似，128 字符块</td></tr>
+<tr><td>KV-aware routing</td><td>LMCache controller + instanceId</td><td>可用</td><td>chat 未覆盖，见 §5.3</td></tr>
+<tr><td>load-aware routing</td><td>同上 + beta</td><td>新</td><td>文档最完整</td></tr>
+<tr><td>priority routing</td><td>引擎 <code>--scheduling-policy priority</code></td><td>新</td><td>仅两档</td></tr>
+<tr><td>PD 分离（LMCache）</td><td>NIXL/NVLink、P/D 角色</td><td>可用</td><td>教程完整</td></tr>
+<tr><td>PD 分离（orchestrated）</td><td>任意 kv_connector</td><td>新</td><td>多一次 RTT</td></tr>
+<tr><td>HPA/KEDA</td><td>Prometheus + KEDA</td><td>可用</td><td>GPU 扩容慢</td></tr>
+<tr><td>sleep/wake</td><td>vLLM v1 sleep mode</td><td>可用</td><td>需 <code>--enable-sleep-mode</code></td></tr>
+<tr><td>LoRA 动态加载</td><td>sidecar + controller/operator</td><td>可用</td><td>两套实现，s3/http 未实现</td></tr>
+<tr><td>可观测</td><td>ServiceMonitor + kube-prometheus-stack</td><td>可用</td><td>无告警/SLO</td></tr>
+<tr><td>认证</td><td>vLLM <code>--api-key</code></td><td>基础</td><td>router 自身无鉴权</td></tr>
+<tr><td>多租户/配额/限流</td><td>无</td><td>缺失</td><td>需自建</td></tr>
+<tr><td>请求迁移</td><td>无</td><td>缺失</td><td>流中断不恢复</td></tr>
+<tr><td>官方 benchmark</td><td>无</td><td>缺失</td><td>只有脚本</td></tr>
+</tbody>
+</table>
+</div>
+<h3 id="91-已确认的文档代码不一致"><a class="header" href="#91-已确认的文档代码不一致">9.1 已确认的文档/代码不一致</a></h3>
+<p>这些不是“吹毛求疵“，而是落地时会踩的坑：</p>
+<ol>
+<li>根 README 与 <code>src/vllm_router/README.md</code> 仍写 prefix-aware “WIP”、<code>--routing-logic</code> 只有 roundrobin/session；实际 8 种。</li>
+<li><code>helm/values.yaml</code> 注释、<code>helm/README.md</code>、<code>values.schema.json</code> 都缺 <code>loadaware</code>/<code>priority</code>；教程 17/26 的 <code>--set routingLogic=loadaware</code> 与 schema 不一致；<code>helm lint</code> 会报 <code>value must be one of ...</code>（Helm v4 实测）。</li>
+<li><code>helm/README.md</code> 说 prefix 低于阈值回退 QPS；代码是最少 in-flight + 随机。</li>
+<li><code>crd.rst</code> 的 VLLMRuntime 示例字段 <code>hfTokenSecret.name</code>/<code>hfTokenName</code> 与实际 <code>hfTokenSecretName</code>/<code>hfTokenKeyName</code> 不符。</li>
+<li>教程 09 的 LoraAdapter 用 <code>deploymentConfig.algorithm</code>，实际字段是 <code>loraAdapterDeploymentConfig</code>。</li>
+<li><code>LoraAdapter.status.phase</code> 从不赋值，<code>kubectl get loraadapter</code> 的 Phase 列恒空。</li>
+<li><code>healthy_pods_total</code> 恒为 1；<code>avg_itl</code>、<code>avg_decoding_length</code> 恒为 -1；<code>num_swapped_requests</code> 恒 0。</li>
+<li><code>--request-rewriter</code> 只有 <code>noop</code>，但每条请求都会过一遍并打 “was rewritten” 日志。</li>
+<li>动态配置字段不含 lmcache 端口/KV 阈值/loadaware beta/prefix 阈值；运行中切到 kvaware 会用 <code>None</code> 端口新建控制器。</li>
+<li>GIE 的 <code>configs/vllm/vllm-runtime.yaml</code> 字段层级与 v1alpha1 CRD 不匹配，实际 install 用 <code>gpu-deployment.yaml</code>。</li>
+</ol>
+<h2 id="10-生产评估"><a class="header" href="#10-生产评估">10. 生产评估</a></h2>
+<h3 id="101-成熟度记分卡"><a class="header" href="#101-成熟度记分卡">10.1 成熟度记分卡</a></h3>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>维度</th><th>评分</th><th>理由</th></tr>
+</thead>
+<tbody>
+<tr><td>功能覆盖</td><td>★★★★☆</td><td>路由/缓存/PD/LoRA/扩缩容/可观测都有</td></tr>
+<tr><td>稳定性</td><td>★★★☆☆</td><td>核心 Helm 路径可用；边缘功能（semantic cache、batch、GIE）实验性</td></tr>
+<tr><td>运维性</td><td>★★★☆☆</td><td>指标齐全，但无告警/SLO/审计；默认 tag 浮动</td></tr>
+<tr><td>扩展性</td><td>★★★☆☆</td><td>单 router 进程；多副本亲和失效；无请求队列</td></tr>
+<tr><td>安全性</td><td>★★☆☆☆</td><td>router 无鉴权；无租户/限流；依赖集群网络策略</td></tr>
+<tr><td>文档一致性</td><td>★★☆☆☆</td><td>教程多，但版本漂移和字段错误不少</td></tr>
+<tr><td>社区/维护</td><td>★★★★☆</td><td>vLLM 官方仓库、双周会议、月度 release；核心团队活跃</td></tr>
+</tbody>
+</table>
+</div>
+<h3 id="102-失败模式"><a class="header" href="#102-失败模式">10.2 失败模式</a></h3>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>场景</th><th>行为</th><th>影响</th></tr>
+</thead>
+<tbody>
+<tr><td>后端进程崩溃</td><td>默认不重试（attempts=0），客户端收到 5xx/连接错误</td><td>需要客户端重试或调大 attempts</td></tr>
+<tr><td>后端在流中途挂掉</td><td>不切换，流截断</td><td>长回答可能被截断</td></tr>
+<tr><td>router 重启</td><td>所有进程内状态丢失（trie、计数、instance 映射）</td><td>冷启动后短期路由退化</td></tr>
+<tr><td>router 多副本</td><td>亲和/计数分叉</td><td>prefix/KV 命中率下降</td></tr>
+<tr><td>LMCache controller 挂</td><td>KV-aware 持续回退到 session/QPS</td><td>退化为普通负载均衡</td></tr>
+<tr><td>LMCache 包缺失</td><td>启动不报错，首个请求 NameError</td><td>生产启动检查必须覆盖</td></tr>
+<tr><td>引擎 metrics 抖动</td><td>该 URL 的统计被删除</td><td>瞬间判为“无数据“，可能影响 QPS 回退</td></tr>
+<tr><td>模型冷启动</td><td>路由已把请求发过去，引擎仍在加载</td><td>请求超时；需要 readiness/startup probe</td></tr>
+<tr><td>KEDA 缩到 0</td><td>请求到达时无端点</td><td>503/404；需要 wake-up 或 minReplicas≥1</td></tr>
+</tbody>
+</table>
+</div>
+<h3 id="103-容量与性能"><a class="header" href="#103-容量与性能">10.3 容量与性能</a></h3>
+<ul>
+<li><strong>官方叙事</strong>：2025-01 发布博客声称 prefix routing + KV sharing 带来 3–10x 更低延迟、2–5x 更高吞吐（对比 vLLM+KServe 和商业端点）；benchmark 是 multi-round QA。</li>
+<li><strong>仓库现状</strong>：<code>docs/source/use_cases/benchmarking.rst</code> 只有 “coming soon”；<code>benchmarks/multi-round-qa/</code> 是可运行脚本，但没有随仓库维护的基线结果。</li>
+<li><strong>结论</strong>：官方数字只能作为“厂商声明/上限估计“；实际收益取决于 prompt 共享度、KV cache 容量、路由命中率、网络。上线前必须用自己的 workload 做 A/B。</li>
+</ul>
+<p>容量估算的粗略方法：</p>
+<pre><code class="language-text">所需副本数 ≈ peak_QPS × avg_output_tokens / (单副本吞吐_tokens_per_s × 目标利用率)
+KV cache 需求 ≈ concurrent_requests × (prompt_len + output_len) × KV_bytes_per_token
+</code></pre>
+<p>后者决定 <code>--gpu-memory-utilization</code> 和 <code>maxModelLen</code> 是否够；前者决定副本数。PD 分离时 prefill 和 decode 要分别算。</p>
+<h3 id="104-安全边界"><a class="header" href="#104-安全边界">10.4 安全边界</a></h3>
+<ul>
+<li><strong>router 无鉴权</strong>：<code>/v1/models</code>、<code>/health</code>、<code>/metrics</code>、<code>/engines</code> 匿名可访问；推理端点是否受保护取决于引擎是否配了 <code>--api-key</code>，且客户端必须带同一个 key。</li>
+<li><strong>API key 透传</strong>：router 不校验、不改写客户端 <code>Authorization</code>；这既是灵活性也是风险（上游 key 泄露即全部暴露）。</li>
+<li><strong>无租户隔离</strong>：所有模型共享一个 router/Service；多团队场景需要额外网关做认证、配额、审计。</li>
+<li><strong>镜像供应链</strong>：默认 <code>latest</code> + <code>Always</code>；生产必须 pin digest、开 imagePullSecret、扫描漏洞。</li>
+<li><strong>网络策略</strong>：chart 不默认创建 NetworkPolicy；router→engine、engine→LMCache 的流量需要自己限制。</li>
+<li><strong>Secret 管理</strong>：<code>vllmApiKey</code>/<code>hf_token</code> 可引用已有 Secret；不要把 key 写进 values 提交到 git。</li>
+</ul>
+<h3 id="105-升级与版本矩阵"><a class="header" href="#105-升级与版本矩阵">10.5 升级与版本矩阵</a></h3>
+<ul>
+<li><strong>三套版本要一起看</strong>：chart 版本（0.1.14）、router 的 vLLM 依赖（0.32.0）、引擎镜像 tag（<code>lmcache/vllm-openai:*</code>）。三者不匹配会出现 metrics 名变化、API 不兼容、LMCache 协议不一致。</li>
+<li><strong>vLLM 大版本升级</strong>：先看 router 的 <code>pyproject.toml</code> 钉的版本；不要单独升级引擎镜像。</li>
+<li><strong>K8s 版本</strong>：operator 用 K8s 0.33 客户端；CRD 的 <code>RequiredWhen</code> 等 marker 需要较新的 API server。</li>
+<li><strong>回滚</strong>：<code>helm rollback</code> 只回滚 K8s 对象；模型权重/PVC 内容不会回滚。</li>
+</ul>
+<h3 id="106-成本"><a class="header" href="#106-成本">10.6 成本</a></h3>
+<ul>
+<li>GPU 是主要成本；router 本身很轻（默认 400m CPU / 1000Mi 内存）。</li>
+<li>可优化项：sleep/wake、KEDA scale-to-zero、prefix/KV 复用减少重复 prefill、PD 分离让 prefill/decode 用不同规格 GPU。</li>
+<li>隐藏成本：LMCache 的 CPU/disk buffer、cache server 的存储/网络、Prometheus 的保留数据、多副本 router 的冗余。</li>
+</ul>
+<h2 id="11-横向对比"><a class="header" href="#11-横向对比">11. 横向对比</a></h2>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>维度</th><th>vLLM Production Stack</th><th>llm-d</th><th>KServe</th><th>NVIDIA Dynamo</th><th>裸 vLLM Deployment</th></tr>
+</thead>
+<tbody>
+<tr><td>层次</td><td>serving stack（薄）</td><td>serving stack（分布式）</td><td>platform</td><td>platform/performance</td><td>engine</td></tr>
+<tr><td>路由</td><td>Python router，8 种逻辑</td><td>Gateway API + EPP，KV locality/PD</td><td>依赖 llm-d/knative</td><td>Rust KV-aware router</td><td>K8s Service 随机/轮询</td></tr>
+<tr><td>KV cache</td><td>LMCache offload/共享</td><td>KV locality + PD</td><td>通过 llm-d</td><td>自研 KV 管理</td><td>进程内 prefix cache</td></tr>
+<tr><td>PD 分离</td><td>两种（LMCache/orchestrated）</td><td>一等公民</td><td>通过 llm-d</td><td>一等公民</td><td>无</td></tr>
+<tr><td>多租户/治理</td><td>无</td><td>弱（K8s/Gateway）</td><td>强</td><td>中</td><td>无</td></tr>
+<tr><td>部署复杂度</td><td>低（Helm）</td><td>中高</td><td>高</td><td>高</td><td>最低</td></tr>
+<tr><td>适合</td><td>轻量、贴 upstream、单集群</td><td>大规模分布式推理</td><td>企业平台</td><td>NVIDIA 生态/性能极限</td><td>小规模/验证</td></tr>
+</tbody>
+</table>
+</div>
+<p><strong>与 llm-d 的关系</strong>：两者都定位 serving stack，但 llm-d 更强调 cluster-wide routing、KV locality、PD orchestration 和 Gateway API/EPP 标准化；Production Stack 更薄、更贴 upstream vLLM、更容易改。二者不是互斥的：GIE 路径本身就是“Production Stack 借用 llm-d EPP“的混搭。</p>
+<p><strong>与 KServe 的关系</strong>：KServe 是平台层（模型生命周期、治理、多框架），Generative AI 路线明确建在 llm-d 之上；Production Stack 没有平台治理面。要“平台“选 KServe，要“轻栈“选 Production Stack。</p>
+<p><strong>与 Dynamo 的关系</strong>：Dynamo 是 NVIDIA 的性能系统（profiler/planner、Rust router、DGDR/DGD），更重、更绑定 NVIDIA 生态；Production Stack 是开源参考实现，硬件/后端更中立。</p>
+<h3 id="111-选型决策树"><a class="header" href="#111-选型决策树">11.1 选型决策树</a></h3>
+<pre><code class="language-text">需要多租户/配额/审计/模型生命周期？
+├─ 是 → KServe（+llm-d）或自建平台
+└─ 否 → 需要跨集群/大规模分布式推理/标准 InferencePool？
+        ├─ 是 → llm-d
+        └─ 否 → 需要极致性能/NVIDIA 全家桶？
+                ├─ 是 → Dynamo
+                └─ 否 → 想要最贴 upstream vLLM 的轻量栈？
+                        ├─ 是 → vLLM Production Stack
+                        └─ 否 → 裸 vLLM + 自建网关
+</code></pre>
+<h2 id="12-落地清单"><a class="header" href="#12-落地清单">12. 落地清单</a></h2>
+<p>如果你准备在生产用这条栈，按顺序确认：</p>
+<ol>
+<li><strong>版本 pin</strong>：chart、router、引擎镜像、LMCache 四者版本写入 git；禁止 <code>latest</code>。</li>
+<li><strong>资源与调度</strong>：<code>requestGPUType</code> 改成集群真实资源名；<code>runtimeClassName</code>、nodeSelector/tolerations、MIG/HAMi 按需。</li>
+<li><strong>探针</strong>：startupProbe 给足模型加载时间（默认 60×10s）；readiness 接 <code>/health</code>；不要用 liveness 杀正在加载的引擎。</li>
+<li><strong>router 副本数 = 1</strong>：除非你能接受亲和失效；要 HA 就在前面做主动-被动。按 session 粘滞只能保住 session 路由，保不住 prefix/KV 亲和。</li>
+<li><strong>路由选型</strong>：多轮/RAG 先试 <code>prefixaware</code>；有 LMCache 再上 <code>kvaware</code>/<code>loadaware</code>；chat 流量注意 kvaware 的 prompt 限制。</li>
+<li><strong>KV cache 容量</strong>：CPU offload buffer、disk buffer、cache server 存储/网络都要压测；不要把 offload 当无限缓存。</li>
+<li><strong>失败语义</strong>：明确客户端重试策略；必要时调大 <code>--max-instance-failover-reroute-attempts</code>，但要知道流中断仍不恢复。</li>
+<li><strong>可观测</strong>：ServiceMonitor + dashboard + 告警（queue 深度、TTFT p99、5xx、KV 命中率、GPU 利用率）；补 <code>healthy_pods_total</code> 的坑。</li>
+<li><strong>安全</strong>：引擎 <code>--api-key</code> + 前置网关认证；NetworkPolicy 限制 router→engine/LMCache；Secret 不进 git。</li>
+<li><strong>扩缩容</strong>：KEDA 指标选 <code>num_requests_waiting</code> 或自定义；GPU 扩容慢，保留 minReplicas 或 warm pool；scale-to-zero 要配合 wake-up。</li>
+<li><strong>压测</strong>：用 <code>benchmarks/multi-round-qa</code> 或自己的 workload，对比“单副本 vs 多副本 vs 路由算法“的 TTFT/吞吐/命中率。</li>
+<li><strong>升级演练</strong>：chart/vLLM/LMCache 三者升级顺序、回滚边界、PVC 兼容性都要预演。</li>
+</ol>
+<h2 id="13-与本站实战页的关系"><a class="header" href="#13-与本站实战页的关系">13. 与本站实战页的关系</a></h2>
+<p><a href="./vLLM%20Production%20Stack实战.html">《vLLM Production Stack 实战》</a> 记录的是 <strong>WSL2 + kind + RTX 5060</strong> 的本地踩坑过程，重点在 GPU 检测（WSL2 的 GPU-PV 导致 <code>lspci</code> 看不到 NVIDIA 设备、NFD 的 pci source 失效）。该页的 GPU 检测排障没有闭环：NFD 检测失败后只给出 workaround，后续 <code>helm install</code>/请求步骤没有对应的成功输出；本文补的是<strong>项目全貌、架构、路由算法、部署路径和生产边界</strong>。</p>
+<p>两页的定位差异：</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th></th><th>实战页</th><th>本文</th></tr>
+</thead>
+<tbody>
+<tr><td>视角</td><td>单机开发环境</td><td>项目/架构/生产</td></tr>
+<tr><td>内容</td><td>安装、GPU 检测、curl 验证</td><td>组件、路由、CRD、GIE、对比、清单</td></tr>
+<tr><td>时效</td><td>基于 2026-01 的 vLLM 0.13</td><td>基于 2026-11 的 chart 0.1.14 / vLLM 0.32</td></tr>
+</tbody>
+</table>
+</div>
+<blockquote>
+<p>实战页里“NFD custom source“方案是针对 WSL2 的 workaround，不是官方推荐路径；真实裸机节点上 <code>lspci</code> 能看到 NVIDIA 设备，NFD 的 pci source 可直接用。该页部分 Helm 命令/路径按当时版本写成，升级后请以 chart 0.1.14 的 <code>values.yaml</code> 为准。</p>
+</blockquote>
+<h2 id="14-参考资料"><a class="header" href="#14-参考资料">14. 参考资料</a></h2>
+<ul>
+<li>仓库：<a href="https://github.com/vllm-project/production-stack">https://github.com/vllm-project/production-stack</a></li>
+<li>官方文档：<a href="https://docs.vllm.ai/projects/production-stack">https://docs.vllm.ai/projects/production-stack</a></li>
+<li>2026 roadmap：<a href="https://github.com/vllm-project/production-stack/issues/855">https://github.com/vllm-project/production-stack/issues/855</a></li>
+<li>发布博客（10x 声明）：<a href="https://blog.lmcache.ai/en/2025/01/21/high-performance-and-easy-deployment-of-vllm-in-k8s-with-vllm-production-stack/">https://blog.lmcache.ai/en/2025/01/21/high-performance-and-easy-deployment-of-vllm-in-k8s-with-vllm-production-stack/</a></li>
+<li>AI-Infra 推理编排分层对比：<a href="https://github.com/pacoxu/AI-Infra/blob/main/docs/blog/2026-05-13/2026-05-13-how-to-choose-inference-orchestration-stacks_zh.md">https://github.com/pacoxu/AI-Infra/blob/main/docs/blog/2026-05-13/2026-05-13-how-to-choose-inference-orchestration-stacks_zh.md</a></li>
+<li>llm-d：<a href="https://github.com/llm-d/llm-d">https://github.com/llm-d/llm-d</a></li>
+<li>Gateway API Inference Extension：<a href="https://github.com/kubernetes-sigs/gateway-api-inference-extension">https://github.com/kubernetes-sigs/gateway-api-inference-extension</a></li>
+<li>相邻主题：<a href="../High_Performance_Computing/gpu-cluster-pooling.html">GPU 算力/显存池化</a>、<a href="../../Cloud_Native/AI_Infrastructure/Heterogeneous_Resources/training-inference-mix.html">训推混部与协同放置</a>、<a href="./mesh-llm.html">Mesh LLM</a>、<a href="./exo.html">exo</a>、<a href="../../Cloud_Native/AI_Infrastructure/Accelerators/hami.html">HAMi</a></li>
+</ul>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="../../../docs/Machine_Learning/Inference/vLLM Production Stack实战.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                            </a>
+
+                            <a rel="next prefetch" href="../../../development_environment.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                            </a>
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="../../../docs/Machine_Learning/Inference/vLLM Production Stack实战.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                    </a>
+
+                    <a rel="next prefetch" href="../../../development_environment.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                    </a>
+            </nav>
+
+        </div>
+
+        <template id=fa-eye><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M288 32c-80.8 0-145.5 36.8-192.6 80.6C48.6 156 17.3 208 2.5 243.7c-3.3 7.9-3.3 16.7 0 24.6C17.3 304 48.6 356 95.4 399.4C142.5 443.2 207.2 480 288 480s145.5-36.8 192.6-80.6c46.8-43.5 78.1-95.4 93-131.1c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C433.5 68.8 368.8 32 288 32zM432 256c0 79.5-64.5 144-144 144s-144-64.5-144-144s64.5-144 144-144s144 64.5 144 144zM288 192c0 35.3-28.7 64-64 64c-11.5 0-22.3-3-31.6-8.4c-.2 2.8-.4 5.5-.4 8.4c0 53 43 96 96 96s96-43 96-96s-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6z"/></svg></span></template>
+        <template id=fa-eye-slash><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M38.8 5.1C28.4-3.1 13.3-1.2 5.1 9.2S-1.2 34.7 9.2 42.9l592 464c10.4 8.2 25.5 6.3 33.7-4.1s6.3-25.5-4.1-33.7L525.6 386.7c39.6-40.6 66.4-86.1 79.9-118.4c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C465.5 68.8 400.8 32 320 32c-68.2 0-125 26.3-169.3 60.8L38.8 5.1zM223.1 149.5C248.6 126.2 282.7 112 320 112c79.5 0 144 64.5 144 144c0 24.9-6.3 48.3-17.4 68.7L408 294.5c5.2-11.8 8-24.8 8-38.5c0-53-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6c0 10.2-2.4 19.8-6.6 28.3l-90.3-70.8zm223.1 298L373 389.9c-16.4 6.5-34.3 10.1-53 10.1c-79.5 0-144-64.5-144-144c0-6.9 .5-13.6 1.4-20.2L83.1 161.5C60.3 191.2 44 220.8 34.5 243.7c-3.3 7.9-3.3 16.7 0 24.6c14.9 35.7 46.2 87.7 93 131.1C174.5 443.2 239.2 480 320 480c47.8 0 89.9-12.9 126.2-32.5z"/></svg></span></template>
+        <template id=fa-copy><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M502.6 70.63l-61.25-61.25C435.4 3.371 427.2 0 418.7 0H255.1c-35.35 0-64 28.66-64 64l.0195 256C192 355.4 220.7 384 256 384h192c35.2 0 64-28.8 64-64V93.25C512 84.77 508.6 76.63 502.6 70.63zM464 320c0 8.836-7.164 16-16 16H255.1c-8.838 0-16-7.164-16-16L239.1 64.13c0-8.836 7.164-16 16-16h128L384 96c0 17.67 14.33 32 32 32h47.1V320zM272 448c0 8.836-7.164 16-16 16H63.1c-8.838 0-16-7.164-16-16L47.98 192.1c0-8.836 7.164-16 16-16H160V128H63.99c-35.35 0-64 28.65-64 64l.0098 256C.002 483.3 28.66 512 64 512h192c35.2 0 64-28.8 64-64v-32h-47.1L272 448z"/></svg></span></template>
+        <template id=fa-play><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M73 39c-14.8-9.1-33.4-9.4-48.5-.9S0 62.6 0 80V432c0 17.4 9.4 33.4 24.5 41.9s33.7 8.1 48.5-.9L361 297c14.3-8.7 23-24.2 23-41s-8.7-32.2-23-41L73 39z"/></svg></span></template>
+        <template id=fa-clock-rotate-left><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M75 75L41 41C25.9 25.9 0 36.6 0 57.9V168c0 13.3 10.7 24 24 24H134.1c21.4 0 32.1-25.9 17-41l-30.8-30.8C155 85.5 203 64 256 64c106 0 192 86 192 192s-86 192-192 192c-40.8 0-78.6-12.7-109.7-34.4c-14.5-10.1-34.4-6.6-44.6 7.9s-6.6 34.4 7.9 44.6C151.2 495 201.7 512 256 512c141.4 0 256-114.6 256-256S397.4 0 256 0C185.3 0 121.3 28.7 75 75zm181 53c-13.3 0-24 10.7-24 24V256c0 6.4 2.5 12.5 7 17l72 72c9.4 9.4 24.6 9.4 33.9 0s9.4-24.6 0-33.9l-65-65V152c0-13.3-10.7-24-24-24z"/></svg></span></template>
+
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="../../../elasticlunr-ef4e11c1.min.js"></script>
+        <script src="../../../mark-09e88c2c.min.js"></script>
+        <script src="../../../searcher-c2a407aa.js"></script>
+
+        <script src="../../../clipboard-1626706a.min.js"></script>
+        <script src="../../../highlight-abc7f01d.js"></script>
+        <script src="../../../book-a0b12cfe.js"></script>
+
+        <!-- Custom JS scripts -->
+        <script src="../../../theme/giscus-edff37af.js"></script>
+        <script src="../../../theme/goatcounter-6da6732a.js"></script>
+        <script src="../../../theme/mermaid-336df803.min.js"></script>
+        <script src="../../../theme/mermaid-init-7cdebe5d.js"></script>
+
+
+
+    </div>
+    </body>
+</html>
