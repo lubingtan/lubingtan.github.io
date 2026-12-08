@@ -190,6 +190,8 @@ Volcano 的 `Queue` 是集群级对象，`QueueSpec` 的字段（[`types.go` L62
 
 ## 4. 准入：作业级与 Pod 级是两道门
 
+本节说的“准入”是 **workload admission**，不是 apiserver 的对象准入：对象能不能创建由 apiserver admission 决定；作业能不能开始、配额是否预留，才是 Kueue/Volcano 这一层。两者失败表现完全不同：前者是 4xx、对象不存在；后者是对象存在但没有 Pod、Job suspended 或 PodGroup Pending。
+
 ### 4.1 Kueue：Workload 准入 + AdmissionCheck
 
 Kueue 的调度循环先 `Heads` 取各队列头，再 `Snapshot`，再 `nominate` 计算 flavor/借用，再按 `compareEntries`/fair sharing 顺序 `admit`（[`scheduler.go` L360-L405](https://github.com/kubernetes-sigs/kueue/blob/be7dc9d31470258dd324e5bd6d84f7eaf90f5f69/pkg/scheduler/scheduler.go#L360-L405)）。`AdmissionCheck` 是外部闸门：Workload 的 `Admitted` 需要所有 required check 为 `Ready`；MultiKueue 的 worker 准入就是一个 check。它不改变 `nominalQuota`/`borrowingLimit` 的公式，只决定"配额预留之后，外部条件是否允许继续"。
@@ -209,6 +211,48 @@ Volcano 的 `enqueue` action 把 PodGroup 从 `Pending` 推到 `Inqueue`；插�
 | 作业能否开始 | Kueue `Workload.Admitted` / AdmissionCheck | 未 admit，Job 控制器不创建/不恢复 Pod |
 | PodGroup 能否入队 | Volcano `enqueue` + `JobEnqueueable` | PodGroup 仍 Pending，Pod 可存在但不被调度 |
 | 这个 Pod 能否进调度队列 | 原生 `PreEnqueue`（SchedulingGates/资源门控） | 不进 activeQ，等待 gate 消除事件 |
+
+### 4.4 原生 Workload API：是调度分组，不是 admission
+
+Kubernetes 从 v1.35 Alpha 起引入 **Workload/PodGroup API**（`scheduling.k8s.io/v1beta1`），v1.37 为 Beta 但默认关闭（`GenericWorkload`）；Job 集成 `WorkloadWithJob` 从 v1.36 Alpha 起，默认也关闭。它和 Kueue 的 Workload **同名但不同物**：
+
+| | Kueue Workload | 原生 Workload |
+| --- | --- | --- |
+| API group | `kueue.x-k8s.io/v1beta2` | `scheduling.k8s.io/v1beta1` |
+| 谁创建 | Kueue job framework controller | Job controller（`WorkloadWithJob`，Alpha 默认关）或上层 controller |
+| 主平面 | 作业级 admission / 配额 | PodGroup 级调度分组 |
+| 是否有 ClusterQueue/Cohort | 有 | 没有 |
+| 是否有 `Admitted` condition | 有 | 没有 |
+| 是否会让 Job suspend | 会，未准入就不创建/不恢复 Pod | 不会；Pod 仍会被创建 |
+| 配额不足时 | Workload Pending，Job 不启动 | Pod Pending / gang 等待 |
+| 谁消费 | Kueue scheduler | kube-scheduler 消费它生成的 **PodGroup** |
+
+原生 Workload 的工作方式是“模板 + 运行时对象”：
+
+```text
+Job.spec.scheduling（basic/gang、topology、disruption、shared claims）
+  → Job controller 编译
+Workload（一个 PodGroupTemplate）
+  → 生成
+PodGroup（运行时调度单元，scheduler 真正消费）
+  → 创建
+Pod.spec.schedulingGroup.podGroupName
+```
+
+开启 `WorkloadWithJob` + `GenericWorkload` 后：
+
+- Job controller 在创建 Pod **之前**先创建 Workload 和 PodGroup；
+- 即使 `spec.scheduling` 省略、策略是 Basic，也会创建这两个对象（为了对象模型一致）；
+- Pod 通过 `schedulingGroup.podGroupName` 关联 PodGroup；
+- scheduler 的 `GangScheduling` 插件用 `minCount` 做 PreEnqueue/Permit 门控；
+- 没有配额/队列/借用/AdmissionCheck 语义，也没有“未准入就不创建 Pod”的 suspend 流程。
+
+所以：
+
+> **原生 Job 支持 Workload API，增加的是 workload-aware scheduling，不是 workload admission。**
+> 它让 scheduler 理解 gang/拓扑/disruption，但不决定作业能不能开始，也不预留配额。真正的 admission 仍由 Kueue/Volcano 这类组件提供。
+
+`WorkloadWithJob` 是 Alpha（v1.36 引入，默认关），`GenericWorkload` 是 Beta（v1.37，默认关）；拓扑、组级 DRA claim、组级抢占还分别有独立的 gate。Alpha 限制：每个 Job 只能有一个 PodGroup，只有 `gang.minCount` 可变。详见 [kube-scheduler 主流程](./native-scheduler.md) 的 §5.6。
 
 ## 5. 回收、抢占、优先级与公平
 

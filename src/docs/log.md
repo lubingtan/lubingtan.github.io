@@ -1,5 +1,11 @@
 # Operation Log
 
+## [2026-12-08] update | 补充准入分层、原生 Workload、串行/backoff、Gang Permit、PreFilter 与扩展方式
+
+把近期讨论的澄清补进专题：`scheduling-overview.md` 新增 §3.6，区分 API admission / workload admission / queue admission，并给出 Kueue Workload 与原生 `scheduling.k8s.io/v1beta1` Workload 的对照；`scheduling-strategy.md` 在 §4 开头明确“准入”指 workload admission，新增 §4.4 说明原生 Workload/PodGroup 是调度分组而非 admission（`WorkloadWithJob` Alpha、`GenericWorkload` Beta 默认关，Basic Job 也会创建对象，Pod 仍会被创建）；`native-scheduler.md` 补充 `ScheduleOne` 的串行边界（单 goroutine 取实体、绑定异步）、backoffQ 与 unschedulable 的进入条件表、以及原生 Gang 在 `submitPodGroupAlgorithmResult` 中的实际 Permit 时序（`ScheduledPodsCount=assumed+assigned`、每个 Pod 5 分钟独立 timer、超时全部回滚、quorum 后不保证绑定原子性）；`scheduling-framework.md` 新增 §4.2.1 解释 PreFilter 可以遍历全部节点但会失去并行/提前终止/per-node 诊断/抢占语义，并在 §9.1 增加 HTTP Extender 与 out-of-tree 编译插件的选型表和 `extenders` 配置示例。
+
+验证：4 个改动页面的 276 条 pinned-SHA 代码链接全部 verified（Kueue 用 `be7dc9d` 的本地 worktree 校验，因为当前 checkout 已到 v0.21.0），86 条相对链接 `missing=0`；`make build` 通过。Kueue 主页与 v0.21.0 拆页由另一条并行工作维护，本次不改 `kueue.md`、`index.md`、`SUMMARY.md`。
+
 ## [2026-12-04] ingest | Gödel Scheduler（多分片、乐观并发的在离线统一调度）
 
 调研 `kubewharf/godel-scheduler`（clone 到 `.repos/godel-scheduler`，`main@90de2d0`，2026-03-02；无 tag/release；691 stars / 90 forks / 12 贡献者；2025 年后仅 9 个提交）。新建 `Cloud_Native/Kubernetes/Scheduling/godel-scheduler.md`：项目画像与 SoCC'23 背景、四组件（dispatcher/scheduler/binder/controller-manager）分工、Pod 注解状态机与写放大、dispatcher 四段 FIFO 队列/选分片/节点分区/2 分钟失效判定、scheduler 的 GT/BE × subCluster workflow 矩阵、unit 队列与 gang 成功判定、分区优先 + 并行过滤 + 默认不打分、抢占五道 searching 插件、binder 六阶段冲突收敛、Reservation/Movement、性能数字与成立条件、与原生/Volcano/Kueue 的对比、落地清单。证据笔记写入 `raw/RESEARCH-godel-scheduler.md`。

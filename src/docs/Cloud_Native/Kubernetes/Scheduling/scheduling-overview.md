@@ -115,6 +115,31 @@ Volcano 的 `Session` 是一个**回合**：打开时从 cache 做快照，所�
 
 DRA 把这套可行性从"扩展资源计数"推进到"按 claim 申请、按设备属性筛选、按 CEL 约束选择"，但并没有消除上面的任何一层；它只是把"设备"这一层变成了可编程的分配问题。
 
+### 3.6 三种 admission 与两个 Workload
+
+专题里说的“准入平面”是一个分析模型，不是 Kubernetes 的某个组件。实际至少有三层，失败表现完全不同：
+
+| 层 | 谁执行 | 决定什么 | 失败表现 |
+| --- | --- | --- | --- |
+| **API admission** | kube-apiserver 的 mutating/validating 链、ResourceQuota、VAP、webhook | 这个 API 对象能不能写进 etcd | 4xx，对象根本不存在 |
+| **workload admission** | Kueue scheduler / AdmissionCheck；Volcano `enqueue` | 作业能不能开始、配额/flavor 是否预留 | 对象存在，但 Job suspended / PodGroup Pending / 没有 Pod |
+| **queue admission** | kube-scheduler `PreEnqueue`、SchedulingGates | 已存在的 Pod 能不能进 activeQ | Pod 存在但 gated，不进调度队列 |
+
+所以“创建工作负载成功”与“工作负载开始运行”不是一回事：前者是 API admission，后者要过 workload admission，再往后才是 placement（Filter/Score/Bind）和 runtime（kubelet）。
+
+还有一个容易混淆的点：**Kueue 的 Workload 与原生 Kubernetes 的 Workload 是两个 API 对象，只是同名**。
+
+| | Kueue Workload | 原生 Workload |
+| --- | --- | --- |
+| API group | `kueue.x-k8s.io/v1beta2` | `scheduling.k8s.io/v1beta1` |
+| 谁创建 | Kueue job framework controller | Job controller（`WorkloadWithJob`）或上层 controller |
+| 主平面 | 作业级 admission/配额 | PodGroup 级调度分组 |
+| 是否决定作业能否开始 | 是 | 否；Pod 仍会被创建 |
+| 是否决定节点 | 否 | 否；仍由 Filter/Score/Bind 决定 |
+| 是否有队列/借用/Admitted | 有 | 没有 |
+
+原生 Workload 只是“调度意图模板”，PodGroup 才是 scheduler 消费的运行时对象。它能让 scheduler 理解 gang/拓扑/disruption，但**不会**因为配额不足而阻止 Job 创建 Pod。详见 [调度策略与约束](./scheduling-strategy.md) 与 [kube-scheduler 主流程](./native-scheduler.md)。
+
 ## 4. 页面导航
 
 | 页面 | 先读它，如果你想回答 |

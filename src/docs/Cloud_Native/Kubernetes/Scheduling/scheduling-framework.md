@@ -174,6 +174,26 @@ PreFilterExtensions() PreFilterExtensions
 
 `PreFilterExtensions` 提供 `AddPod`/`RemovePod` 两个增量回调，用于抢占/驱逐模拟"把某个 Pod 加进/移出这个节点后是否还可行"（[interface.go#L500-L515](https://github.com/kubernetes/kubernetes/blob/c50e5395f1ae2d4a2c05f28fdcc38c0916cc1a32/staging/src/k8s.io/kube-scheduler/framework/interface.go#L500-L515)）。这里有一个 v1.37 特别标注的坑：**传进来的 `NodeInfo` 可能是共享的、非快照对象（尤其跨节点 victim 场景），必须只读，不得调用 `RemovePod`/`AddPodInfo` 去改它**；直接读 NodeInfo 而不是读 CycleState 的插件在这些节点上会看到 stale 状态。
 
+#### 4.2.1 PreFilter 能不能把所有节点都筛了？
+
+**技术上可以，框架不会阻止。** PreFilter 拿到的是 `nodes []NodeInfo`，插件完全可以遍历所有节点、自己实现一套完整筛选，然后返回 `PreFilterResult{NodeNames: feasible}`。
+
+但这样做会失去四样东西：
+
+1. **并行化**：Filter 由 `Parallelizer` 按节点并行调用；PreFilter 是单次串行调用。插件当然可以自己在 PreFilter 里起 goroutine，但线程安全、context 取消、错误聚合都要自己处理，框架的并行器和指标不会替你完成。
+2. **提前终止**：`findNodesThatPassFilters` 找到足够多的可行节点后可以停止搜索；PreFilter 的遍历没有这个机制，除非插件自己在循环里检查 `ctx`。
+3. **per-node 诊断**：Filter 会把每个节点的失败原因写进 `NodeToStatus`，供 PostFilter/抢占使用；PreFilter 只能给出 Pod 级结论或一个节点子集。
+4. **抢占语义**：`PreFilterResult` 排除的节点会被框架当成 `UnschedulableAndUnresolvable`，**不进入抢占候选**。如果某个节点只是“现在资源不够、驱逐别人可能行”，就必须留给 Filter 返回 `Unschedulable`，不能在 PreFilter 里剪掉。
+
+框架的“约束”是接口形状，不是运行时拦截：
+
+- PreFilter 返回的是 `PreFilterResult`，不是逐节点 `Status`；
+- 被排除的节点统一标记为 `Unresolvable`；
+- 如果插件同时实现 Filter，Filter 仍然会被调用（除非 PreFilter 返回 `Skip`）；
+- 没有 CPU/时间配额，也没有沙箱；一个慢 PreFilter 会直接阻塞整个调度周期。
+
+因此，PreFilter 的正确用法是“算一次、剪一批、早拒绝”，而不是替代 Filter 做逐节点可行性判断。
+
 ### 4.3 Filter：按节点并行的可行性判定
 
 ```go
@@ -595,7 +615,70 @@ sched, err := scheduler.New(ctx, kubeClient, informerFactory, dynInformerFactory
 	scheduler.WithProfiles(cfg.Profiles...))
 ```
 
-`PluginFactory` 的类型是 `func(ctx context.Context, configuration runtime.Object, f fwk.Handle) (fwk.Plugin, error)`（[registry.go#L31-L40](https://github.com/kubernetes/kubernetes/blob/c50e5395f1ae2d4a2c05f28fdcc38c0916cc1a32/pkg/scheduler/framework/runtime/registry.go#L31-L40)、[#L71-L90](https://github.com/kubernetes/kubernetes/blob/c50e5395f1ae2d4a2c05f28fdcc38c0916cc1a32/pkg/scheduler/framework/runtime/registry.go#L71-L90)）。配置见 §3：`multiPoint.enabled` 一行就同时启用 PreFilter/Filter/Score；只想在 Filter+Score 生效就分别写进 `filter.enabled` 与 `score.enabled`。两个易错点：插件名必须与配置字符串完全一致（否则报 `... does not exist`），Score 必须有非 0 权重（否则启动失败）。
+`PluginFactory` 的类型是 `func(ctx context.Context, configuration runtime.Object, f fwk.Handle) (fwk.Plugin, error)`（[registry.go#L31-L40](https://github.com/kubernetes/kubernetes/blob/c50e5395f1ae2d4a2c05f28fdcc38c0916cc1a32/pkg/scheduler/framework/runtime/registry.go#L31-L40)、[#L71-L90](https://github.com/kubernetes/kubernetes/blob/c50e5395f1ae2d4a2c05f28fdcc38c0916cc1a32/pkg/scheduler/framework/runtime/registry.go#L71-L90)）。`New` 在每个 profile 启动时调用一次，插件实例跨 Pod、跨周期复用，所以必须并发安全；每个 Pod 的临时状态放 `CycleState`，不要放插件字段。配置见 §3：`multiPoint.enabled` 一行就同时启用 PreFilter/Filter/Score；只想在 Filter+Score 生效就分别写进 `filter.enabled` 与 `score.enabled`。两个易错点：插件名必须与配置字符串完全一致（否则报 `... does not exist`），Score 必须有非 0 权重（否则启动失败）。
+
+实际构建自定义 scheduler 时，通常不需要自己调 `scheduler.New`，而是复用 kube-scheduler 的 `app` 包：
+
+```go
+func main() {
+	cmd := app.NewSchedulerCommand(
+		app.WithPlugin(sampletopologyfit.Name, sampletopologyfit.New),
+	)
+	if err := cmd.Execute(); err != nil {
+		os.Exit(1)
+	}
+}
+```
+
+`app.WithPlugin` 就是官方给 out-of-tree 插件留的注册入口（[server.go#L425-L431](https://github.com/kubernetes/kubernetes/blob/c50e5395f1ae2d4a2c05f28fdcc38c0916cc1a32/cmd/kube-scheduler/app/server.go#L425-L431)）；它把插件注册进 registry，后面的配置校验、leader election、metrics 端点都复用原 binary。
+
+### 9.1 必须编译吗？HTTP Extender vs out-of-tree 插件
+
+不是必须编译。Kubernetes 还有一套 **HTTP Scheduler Extender**，默认 kube-scheduler 二进制就支持，只要在 `KubeSchedulerConfiguration` 的 `extenders` 里配置 URL：
+
+```yaml
+apiVersion: kubescheduler.config.k8s.io/v1
+kind: KubeSchedulerConfiguration
+
+extenders:
+- urlPrefix: "http://my-extender.default.svc:8080"
+  filterVerb: "filter"
+  prioritizeVerb: "prioritize"
+  bindVerb: "bind"
+  weight: 1
+  httpTimeout: 5s
+  nodeCacheCapable: true
+  ignorable: false
+```
+
+Extender 是独立服务，实现 `filter` / `prioritize` / `bind` / `preempt` 这几个 HTTP verb；请求/响应类型在 `k8s.io/kube-scheduler/extender/v1`。它适合“对可行节点再做一层过滤”“给节点加分”“自己绑定”这类有限逻辑。
+
+但 Extender **不是 Framework 的远程版本**：
+
+| 能力 | HTTP Extender | out-of-tree Framework 插件 |
+| --- | --- | --- |
+| Filter / Score（Prioritize） | 有 | 有 |
+| Bind / Preempt | 有 | 有 |
+| PreFilter / PreFilterExtensions | 无 | 有 |
+| Reserve / Unreserve | 无 | 有 |
+| Permit（等待/放行） | 无 | 有 |
+| PostFilter | 无 | 有 |
+| PreBind / PostBind | 无 | 有 |
+| CycleState | 无 | 有 |
+| 调用位置 | in-tree Filter 之后、Score 之后 | 任意扩展点 |
+| 性能 | 同步 HTTP，容易成为瓶颈 | 进程内调用，Filter/Score 可并行 |
+| 动态加载 | 改配置即可 | 必须编译进 binary |
+
+所以：
+
+- **只需要 Filter/Prioritize/Bind/Preempt** → 用 Extender，不用编译 scheduler；
+- **需要 PreFilter/Reserve/Permit/PostFilter/PreBind/CycleState/gang** → 必须编译；
+- **需要作业级配额/队列/公平** → 用 Kueue，不需要写 scheduler 插件；
+- **需要 gang/批调度** → 用 Volcano 的现成 scheduler；
+- **需要的插件已经在 scheduler-plugins 里** → 用它的预构建镜像，不必自己从零写；
+- **设备切分/可见性** → device plugin / DRA driver，不是 scheduler 插件。
+
+Extender 的代价要写清楚：它在调度周期里同步调用，`Filter` 超时会失败整个 Pod 的调度，`Prioritize` 超时通常会被忽略；它拿不到 `CycleState`，也不能参与 Permit 的等待/放行。`ignorable: true` 只能容忍错误/不可达，不能消除 HTTP 延迟。
 
 ## 10. 配置与运维
 

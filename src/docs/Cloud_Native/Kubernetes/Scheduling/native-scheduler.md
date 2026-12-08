@@ -137,6 +137,21 @@ func (bq *backoffQueue) calculateBackoffDuration(count int, entitySize int) time
 - `podMaxBackoff = 0` 时退避被完全禁用（`getBackoffTime` 直接返回零值时间）。
 - 启用 `SchedulerPopFromBackoffQ` 时，到期时间会被截断到 1s 的排序窗口（`backoffQOrderingWindowDuration`，[backoff_queue.go#L36-L38](https://github.com/kubernetes/kubernetes/blob/c50e5395f1ae2d4a2c05f28fdcc38c0916cc1a32/pkg/scheduler/backend/queue/backoff_queue.go#L36-L38)），窗口内按 activeQ 的排序规则决出先后。所以“1s 初始退避”在观测上通常是按秒取整的。
 
+**backoffQ 与 unschedulable 的分工**（两者都不是失败终态）：
+
+| 失败/状态 | 计数器 | 去哪个队列 | 何时重试 |
+| --- | --- | --- | --- |
+| 无插件拒绝的内部/临时错误（apiserver 超时、`AssumePod` 失败、插件 `Error`、PreBind/Bind 失败） | `ConsecutiveErrorsCount++` | `entityErrorBackoffQ` | timer 到期 |
+| 插件拒绝 + 飞行期间事件提示值得重试、但 backoff 未到期 | `UnschedulableCount++` | `entityBackoffQ` | timer 到期 |
+| 插件拒绝 + 飞行期间事件提示立即重试 | `UnschedulableCount++` | `activeQ` | 立即 |
+| 插件拒绝 + 没有相关事件 | `UnschedulableCount++` | `unschedulableEntities` | 等相关事件 / 5min flush |
+| `PreEnqueue` 被 gate | 不增加（未真正尝试调度） | `unschedulableEntities` | gating 事件 / wildcard |
+
+两个常见的误读：
+
+- **backoff 不是 5 分钟**。普通 backoff 默认上限约 10s；5 分钟是 `unschedulableEntities` 的兜底 flush。
+- **backoffQ 不是“失败队列”**。它只负责“时间没到”；时间到了就 flush 回 `activeQ`，仍可能成功绑定。
+
 **flush 超时**：实体在 `unschedulableEntities` 里停留超过 `podMaxInUnschedulablePodsDuration`（默认 **5min**）会被强制移到 activeQ/backoffQ，并打上 `WasFlushedFromUnschedulable`（[scheduling_queue.go#L1306-L1333](https://github.com/kubernetes/kubernetes/blob/c50e5395f1ae2d4a2c05f28fdcc38c0916cc1a32/pkg/scheduler/backend/queue/scheduling_queue.go#L1306-L1333)）。这是防止 `QueueingHint` 写错导致 Pod 永久卡死的**安全网**；如果某个 Pod 总是“flush 之后马上被调度成功”，指标 `scheduler_pod_scheduled_after_flush_total`（`PodScheduledAfterFlush`，[metrics.go#L389-L395](https://github.com/kubernetes/kubernetes/blob/c50e5395f1ae2d4a2c05f28fdcc38c0916cc1a32/pkg/scheduler/metrics/metrics.go#L389-L395)）会增长，通常意味着某个插件的 hint 漏了事件。
 
 ### 4.4 QueueingHint：事件是否值得重排
@@ -153,7 +168,31 @@ func (bq *backoffQueue) calculateBackoffDuration(count int, entitySize int) time
 
 ## 5. 调度周期（scheduling cycle）
 
-`ScheduleOne` 是个死循环体：`NextEntity` 阻塞取实体，按类型分派到 `scheduleOnePod` 或 `scheduleOnePodGroup`（[schedule_one.go#L67-L90](https://github.com/kubernetes/kubernetes/blob/c50e5395f1ae2d4a2c05f28fdcc38c0916cc1a32/pkg/scheduler/schedule_one.go#L67-L90)）。注释明确说它 **“serialized on the scheduling algorithm's host fitting”**：调度周期是串行的，并发来自 Score 内部和绑定周期。
+`ScheduleOne` 本身不是循环；`Scheduler.Run` 用**一个** goroutine 反复调用它：
+
+```go
+go wait.UntilWithContext(ctx, sched.ScheduleOne, 0)
+```
+
+每次 `NextEntity`（即 `SchedulingQueue.Pop`）阻塞取一个实体，按类型分派到 `scheduleOnePod` 或 `scheduleOnePodGroup`（[schedule_one.go#L67-L90](https://github.com/kubernetes/kubernetes/blob/c50e5395f1ae2d4a2c05f28fdcc38c0916cc1a32/pkg/scheduler/schedule_one.go#L67-L90)、[scheduler.go#L538-L552](https://github.com/kubernetes/kubernetes/blob/c50e5395f1ae2d4a2c05f28fdcc38c0916cc1a32/pkg/scheduler/scheduler.go#L538-L552)）。注释说它 **“serialized on the scheduling algorithm's host fitting”**：串行的是**调度周期**，不是从 Pending 到 Running 的全过程。
+
+```text
+Pop A → scheduling cycle A（Filter/Score/Assume/Reserve/Permit 注册）
+      → go binding cycle A ─────────────────────────→ WaitOnPermit → PreBind → Bind
+      → ScheduleOne 返回
+Pop B → scheduling cycle B（此时 A 已 assume，资源已扣）
+      → go binding cycle B ...
+```
+
+所以：
+
+- A 的**调度周期**没结束，不会 Pop B；
+- A 的**绑定周期**没结束，**可以** Pop B；
+- Filter/Score 在节点维度并行，绑定周期每个 Pod 一个 goroutine；
+- Permit 的 `Wait` 不阻塞调度循环，只阻塞该 Pod 的 binding goroutine；
+- 一个 PodGroup 算一个实体：先做组级试排，再在一个提交循环里逐个 Assume/Reserve/Permit，组内成员不会分成多次 `ScheduleOne`。
+
+真正被串行化的是“选点 + 资源暂记”这条决策链；这也是为什么 assume 必须存在：不必等绑定完成，就能继续调度下一个实体。
 
 `scheduleOnePod` 做四件事：按 `schedulerName` 找 Framework、跳过删除中/已 assumed 的 Pod、建 `CycleState` 与 `podsToActivate`、调 `schedulingCycle` 并在成功后 `go runBindingCycle`（[schedule_one.go#L93-L142](https://github.com/kubernetes/kubernetes/blob/c50e5395f1ae2d4a2c05f28fdcc38c0916cc1a32/pkg/scheduler/schedule_one.go#L93-L142)）。“已 assumed 就跳过”很关键：一个 Pod 在自己的调度周期里若收到 Update 被重新入队，再次被 Pop 时不能重复调度（[#L548-L570](https://github.com/kubernetes/kubernetes/blob/c50e5395f1ae2d4a2c05f28fdcc38c0916cc1a32/pkg/scheduler/schedule_one.go#L548-L567)）。
 
@@ -225,7 +264,7 @@ if sts := schedFramework.RunReservePluginsReserve(ctx, state, assumedPod, schedu
 
 ### 5.6 Permit：唯一的“等待型”扩展点
 
-`RunPermitPlugins` 收集所有 `Wait` 状态的最长等待时间并返回 `Wait`，然后 `schedFramework.AddWaitingPod` 为该 Pod 建一个 `waitingPod`，每个插件一个 `time.Timer`（[framework.go#L2097-L2142](https://github.com/kubernetes/kubernetes/blob/c50e5395f1ae2d4a2c05f28fdcc38c0916cc1a32/pkg/scheduler/framework/runtime/framework.go#L2097-L2142)）。两个上限：
+`RunPermitPlugins` 收集每个 `Wait` 插件的等待时间并返回 `Wait`，然后 `schedFramework.AddWaitingPod` 为该 Pod 建一个 `waitingPod`，每个插件一个 `time.Timer`（[framework.go#L2097-L2142](https://github.com/kubernetes/kubernetes/blob/c50e5395f1ae2d4a2c05f28fdcc38c0916cc1a32/pkg/scheduler/framework/runtime/framework.go#L2097-L2142)）。两个上限：
 
 - 框架层 `maxTimeout = 15 * time.Minute`，插件返回值会被截断到它；
 - 原生 gang 的 `permitTimeoutDuration = 5 * time.Minute`（[gangscheduling.go#L36-L42](https://github.com/kubernetes/kubernetes/blob/c50e5395f1ae2d4a2c05f28fdcc38c0916cc1a32/pkg/scheduler/framework/plugins/gangscheduling/gangscheduling.go#L36-L42)）。
@@ -233,6 +272,55 @@ if sts := schedFramework.RunReservePluginsReserve(ctx, state, assumedPod, schedu
 gang 的语义在 `permitPodGroup`：若 `scheduledPodsCount < minCount`，先 `Activate` 组内未调度的 Pod 让它们一起去抢资源，然后返回 `Wait`；一旦达到 quorum，就把组内所有等待中的 Pod 一起 `Allow`（[gangscheduling.go#L396-L420](https://github.com/kubernetes/kubernetes/blob/c50e5395f1ae2d4a2c05f28fdcc38c0916cc1a32/pkg/scheduler/framework/plugins/gangscheduling/gangscheduling.go#L396-L420)）。注意 `minCount` 是 `PodGroup.Spec.SchedulingPolicy.Gang.MinCount`（[types.go#L444-L461](https://github.com/kubernetes/kubernetes/blob/c50e5395f1ae2d4a2c05f28fdcc38c0916cc1a32/staging/src/k8s.io/api/scheduling/v1beta1/types.go#L444-L461)）。超时后 `waitingPod` 会以 Reject 结束，走 §8 的 Permit 失败路径。
 
 `prepareForBindingCycle` 里 `Wait` 只是注册，不会阻塞调度周期；真正阻塞发生在绑定周期的 `WaitOnPermit`。这是“Permit 允许异步”的实现方式。
+
+#### 一个 gang 的实际时序（v1.37）
+
+`GenericWorkload` 下，一个 PodGroup 是**一个** `ScheduleOne` 实体。它不是“Pop 一次 Pod1，等 5 分钟，再 Pop Pod2”；而是在一个 PodGroup 周期里：
+
+1. `scheduleOnePodGroup` 先做组级试排（tentative），为组内成员找可行节点；
+2. `submitPodGroupAlgorithmResult` 再按顺序逐个调用 `prepareForBindingCycle`：**Assume → Reserve → Permit**；
+3. 每个返回 `Wait` 的 Pod 调用 `AddWaitingPod`，启动 binding goroutine 后，提交循环继续下一个；
+4. 达到 quorum 的那个 Pod 在 Permit 里 `Allow` 已在等待的成员。
+
+设 `minCount=8`，8 个 Pod 都可行：
+
+```text
+submit 循环：
+  Pod1: Assume → Reserve → Permit
+        ScheduledPodsCount=1 < 8 → Activate 其余未调度成员 → Wait(5m)
+        AddWaitingPod(Pod1)；binding goroutine 阻塞在 WaitOnPermit
+  Pod2: Assume → Reserve → Permit → count=2 → Wait
+  ...
+  Pod7: count=7 → Wait
+  Pod8: Assume → Reserve → Permit → count=8 >= 8
+        → 遍历 AssumedPods，对 Pod1..7 的 waitingPod 调 Allow("gang")
+        → Pod8 自己返回 Success
+  submit 结束；Pod1..8 的 binding goroutine 分别进入 PreBind/Bind
+```
+
+判定 quorum 的不是“所有 Pod 都 Reserve 成功”这个显式信号，而是 `PodGroupState.ScheduledPodsCount()`：
+
+```go
+// assumed + assigned
+func (pgs *podGroupState) ScheduledPodsCount() int
+```
+
+实现见 [podgroupstate.go#L432-L444](https://github.com/kubernetes/kubernetes/blob/c50e5395f1ae2d4a2c05f28fdcc38c0916cc1a32/pkg/scheduler/backend/cache/podgroupstate.go#L432-L444)。当前 Pod 在 Permit 之前已经 Assume 并 Reserve 成功，所以它自己已经计入；Reserve 失败会 `ForgetPod`，不会留在 assumed 集合。`minCount` 不是“组大小”，默认 Job 集成取 `parallelism`；如果 `minCount < 组大小`，达到 `minCount` 就放行，不会等所有 Pod。
+
+**等待超时**：每个 Pod 的 5 分钟从它自己的 Permit 返回 `Wait` 开始算，不是全组共享一个 deadline。Pod1 的 timer 可能先于 Pod8 的 `prepareForBindingCycle` 到期：
+
+```text
+Pod1 timer 到期 → Reject("rejected due to timeout ...")
+  → WaitOnPermit 返回 Unschedulable
+  → Unreserve + ForgetPod（释放 assumed 资源）
+  → Pod1 进 unschedulable 池
+```
+
+此时计数从 7 降到 6。如果 Pod8 之后才 Assume，计数可能只能到 7，仍 `< 8`，于是 Pod8 也 Wait；Pod2..7 各自到期后同样 Reject。**在 quorum 从未达到的情况下，没有任何 Pod 被 Allow，所以不会出现“部分绑定”**；整组回到未调度状态，等待下一轮重新凑齐。
+
+如果第 8 个在组级试排阶段就放不下，整个 PodGroup 可能直接 `Unschedulable`，根本不会进入 Permit 阶段；如果第 8 个 `Reserve` 失败，它自己被 Forget，计数停在 7，Pod1..7 只能等超时。
+
+**边界**：quorum 达到后，Pod1..8 是各自 Bind，不是一次原子绑定。某个 Pod Bind 失败不会回滚已经绑定的成员；所以原生 gang 的“原子性”是 **Permit 放行原子性**，不是绑定原子性。
 
 ## 6. 绑定周期（binding cycle）
 
