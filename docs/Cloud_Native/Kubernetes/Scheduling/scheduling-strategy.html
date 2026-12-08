@@ -35,10 +35,10 @@
             const path_to_root = "../../../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../../../searchindex-935c1954.js";
+            window.path_to_searchindex_js = "../../../../searchindex-b6a82d75.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="../../../../toc-e524fde4.js"></script>
+        <script src="../../../../toc-6e4d5c7e.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -344,6 +344,7 @@ weightedShare = ratio / weight
 </table>
 </div>
 <h2 id="4-准入作业级与-pod-级是两道门"><a class="header" href="#4-准入作业级与-pod-级是两道门">4. 准入：作业级与 Pod 级是两道门</a></h2>
+<p>本节说的“准入”是 <strong>workload admission</strong>，不是 apiserver 的对象准入：对象能不能创建由 apiserver admission 决定；作业能不能开始、配额是否预留，才是 Kueue/Volcano 这一层。两者失败表现完全不同：前者是 4xx、对象不存在；后者是对象存在但没有 Pod、Job suspended 或 PodGroup Pending。</p>
 <h3 id="41-kueueworkload-准入--admissioncheck"><a class="header" href="#41-kueueworkload-准入--admissioncheck">4.1 Kueue：Workload 准入 + AdmissionCheck</a></h3>
 <p>Kueue 的调度循环先 <code>Heads</code> 取各队列头，再 <code>Snapshot</code>，再 <code>nominate</code> 计算 flavor/借用，再按 <code>compareEntries</code>/fair sharing 顺序 <code>admit</code>（<a href="https://github.com/kubernetes-sigs/kueue/blob/be7dc9d31470258dd324e5bd6d84f7eaf90f5f69/pkg/scheduler/scheduler.go#L360-L405"><code>scheduler.go</code> L360-L405</a>）。<code>AdmissionCheck</code> 是外部闸门：Workload 的 <code>Admitted</code> 需要所有 required check 为 <code>Ready</code>；MultiKueue 的 worker 准入就是一个 check。它不改变 <code>nominalQuota</code>/<code>borrowingLimit</code> 的公式，只决定“配额预留之后，外部条件是否允许继续“。</p>
 <p>关键边界：Kueue 的准入是<strong>作业级</strong>的。它决定 Workload 能不能被 admit，从而让 Job 控制器创建/恢复 Pod；它不决定 Pod 放哪个节点，也不提供 gang 的原子放置。把 Kueue 当 gang 调度器，会得到“作业被准入但 Pod 仍然部分 Pending“的结果。</p>
@@ -363,6 +364,48 @@ weightedShare = ratio / weight
 </tbody>
 </table>
 </div>
+<h3 id="44-原生-workload-api是调度分组不是-admission"><a class="header" href="#44-原生-workload-api是调度分组不是-admission">4.4 原生 Workload API：是调度分组，不是 admission</a></h3>
+<p>Kubernetes 从 v1.35 Alpha 起引入 <strong>Workload/PodGroup API</strong>（<code>scheduling.k8s.io/v1beta1</code>），v1.37 为 Beta 但默认关闭（<code>GenericWorkload</code>）；Job 集成 <code>WorkloadWithJob</code> 从 v1.36 Alpha 起，默认也关闭。它和 Kueue 的 Workload <strong>同名但不同物</strong>：</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th></th><th>Kueue Workload</th><th>原生 Workload</th></tr>
+</thead>
+<tbody>
+<tr><td>API group</td><td><code>kueue.x-k8s.io/v1beta2</code></td><td><code>scheduling.k8s.io/v1beta1</code></td></tr>
+<tr><td>谁创建</td><td>Kueue job framework controller</td><td>Job controller（<code>WorkloadWithJob</code>，Alpha 默认关）或上层 controller</td></tr>
+<tr><td>主平面</td><td>作业级 admission / 配额</td><td>PodGroup 级调度分组</td></tr>
+<tr><td>是否有 ClusterQueue/Cohort</td><td>有</td><td>没有</td></tr>
+<tr><td>是否有 <code>Admitted</code> condition</td><td>有</td><td>没有</td></tr>
+<tr><td>是否会让 Job suspend</td><td>会，未准入就不创建/不恢复 Pod</td><td>不会；Pod 仍会被创建</td></tr>
+<tr><td>配额不足时</td><td>Workload Pending，Job 不启动</td><td>Pod Pending / gang 等待</td></tr>
+<tr><td>谁消费</td><td>Kueue scheduler</td><td>kube-scheduler 消费它生成的 <strong>PodGroup</strong></td></tr>
+</tbody>
+</table>
+</div>
+<p>原生 Workload 的工作方式是“模板 + 运行时对象”：</p>
+<pre><code class="language-text">Job.spec.scheduling（basic/gang、topology、disruption、shared claims）
+  → Job controller 编译
+Workload（一个 PodGroupTemplate）
+  → 生成
+PodGroup（运行时调度单元，scheduler 真正消费）
+  → 创建
+Pod.spec.schedulingGroup.podGroupName
+</code></pre>
+<p>开启 <code>WorkloadWithJob</code> + <code>GenericWorkload</code> 后：</p>
+<ul>
+<li>Job controller 在创建 Pod <strong>之前</strong>先创建 Workload 和 PodGroup；</li>
+<li>即使 <code>spec.scheduling</code> 省略、策略是 Basic，也会创建这两个对象（为了对象模型一致）；</li>
+<li>Pod 通过 <code>schedulingGroup.podGroupName</code> 关联 PodGroup；</li>
+<li>scheduler 的 <code>GangScheduling</code> 插件用 <code>minCount</code> 做 PreEnqueue/Permit 门控；</li>
+<li>没有配额/队列/借用/AdmissionCheck 语义，也没有“未准入就不创建 Pod”的 suspend 流程。</li>
+</ul>
+<p>所以：</p>
+<blockquote>
+<p><strong>原生 Job 支持 Workload API，增加的是 workload-aware scheduling，不是 workload admission。</strong>
+它让 scheduler 理解 gang/拓扑/disruption，但不决定作业能不能开始，也不预留配额。真正的 admission 仍由 Kueue/Volcano 这类组件提供。</p>
+</blockquote>
+<p><code>WorkloadWithJob</code> 是 Alpha（v1.36 引入，默认关），<code>GenericWorkload</code> 是 Beta（v1.37，默认关）；拓扑、组级 DRA claim、组级抢占还分别有独立的 gate。Alpha 限制：每个 Job 只能有一个 PodGroup，只有 <code>gang.minCount</code> 可变。详见 <a href="./native-scheduler.html">kube-scheduler 主流程</a> 的 §5.6。</p>
 <h2 id="5-回收抢占优先级与公平"><a class="header" href="#5-回收抢占优先级与公平">5. 回收、抢占、优先级与公平</a></h2>
 <h3 id="51-借用归还overusedvictim-与回滚"><a class="header" href="#51-借用归还overusedvictim-与回滚">5.1 借用归还：overused、victim 与回滚</a></h3>
 <p><strong>Kueue</strong> 没有独立的 <code>reclaim</code> action；它在 preemption 里完成“把借出去的配额拿回来“。<code>classicalPreemptionStrategy</code> 的候选分三类：层级候选（preemptor 在层级上更接近配额，可以无视优先级）、优先级候选（看 priority 和 <code>BorrowWithinCohort</code> 配置）、同队列候选；它会尝试 <code>allowBorrowing=true/false</code> 两种方案（<a href="https://github.com/kubernetes-sigs/kueue/blob/be7dc9d31470258dd324e5bd6d84f7eaf90f5f69/pkg/scheduler/preemption/classical_strategy.go#L36-L78"><code>classical_strategy.go</code> L36-L78</a>）。fair sharing 开启时改用 <code>fairPreemptionStrategy</code>，按 DRS 规则选 victim，并在模拟中把 preemptor 的用量加进去（<a href="https://github.com/kubernetes-sigs/kueue/blob/be7dc9d31470258dd324e5bd6d84f7eaf90f5f69/pkg/scheduler/preemption/fair_strategy.go#L42-L60"><code>fair_strategy.go</code> L42-L60</a>）。</p>
@@ -679,6 +722,7 @@ unplaceable_ratio       = pending_large_job_demand / total_free_capacity
 <li><a href="./volcano-scheduler.html">Volcano 调度器：Session、Action 与队列模型</a></li>
 <li><a href="./scheduling-evidence.html">调度正确性与优化证据</a></li>
 <li><a href="./kueue.html">Kueue: Kubernetes 原生作业队列管理器</a></li>
+<li><a href="./godel-scheduler.html">Gödel Scheduler：多分片、乐观并发的在离线统一调度器</a></li>
 <li><a href="../../AI_Infrastructure/Accelerators/hami.html">HAMi：Kubernetes 异构 AI 算力虚拟化与调度</a></li>
 <li><a href="../../../Machine_Learning/High_Performance_Computing/slurm.html">Slurm: HPC 集群工作负载管理器</a></li>
 <li><a href="../../AI_Infrastructure/Distributed_Training/workload-modeling.html">工作负载建模</a></li>

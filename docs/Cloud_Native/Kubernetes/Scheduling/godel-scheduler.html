@@ -1,0 +1,676 @@
+<!DOCTYPE HTML>
+<html lang="en" class="light sidebar-visible" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>Gödel Scheduler：多分片、乐观并发的在离线统一调度器 - Bingtan&#x27;s Wiki</title>
+
+
+        <!-- Custom HTML head -->
+
+        <meta name="description" content="">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="theme-color" content="#ffffff">
+
+        <link rel="icon" href="../../../../favicon-de23e50b.svg">
+        <link rel="shortcut icon" href="../../../../favicon-8114d1fc.png">
+        <link rel="stylesheet" href="../../../../css/variables-8adf115d.css">
+        <link rel="stylesheet" href="../../../../css/general-2459343d.css">
+        <link rel="stylesheet" href="../../../../css/chrome-ae938929.css">
+        <link rel="stylesheet" href="../../../../css/print-9e4910d8.css" media="print">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="../../../../fonts/fonts-9644e21d.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" id="mdbook-highlight-css" href="../../../../highlight-493f70e1.css">
+        <link rel="stylesheet" id="mdbook-tomorrow-night-css" href="../../../../tomorrow-night-4c0ae647.css">
+        <link rel="stylesheet" id="mdbook-ayu-highlight-css" href="../../../../ayu-highlight-3fdfc3ac.css">
+
+        <!-- Custom theme stylesheets -->
+
+
+        <!-- Provide site root and default themes to javascript -->
+        <script>
+            const path_to_root = "../../../../";
+            const default_light_theme = "light";
+            const default_dark_theme = "navy";
+            window.path_to_searchindex_js = "../../../../searchindex-b6a82d75.js";
+        </script>
+        <!-- Start loading toc.js asap -->
+        <script src="../../../../toc-6e4d5c7e.js"></script>
+    </head>
+    <body>
+    <div id="mdbook-help-container">
+        <div id="mdbook-help-popup">
+            <h2 class="mdbook-help-title">Keyboard shortcuts</h2>
+            <div>
+                <p>Press <kbd>←</kbd> or <kbd>→</kbd> to navigate between chapters</p>
+                <p>Press <kbd>S</kbd> or <kbd>/</kbd> to search in the book</p>
+                <p>Press <kbd>?</kbd> to show this help</p>
+                <p>Press <kbd>Esc</kbd> to hide this help</p>
+            </div>
+        </div>
+    </div>
+    <div id="mdbook-body-container">
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                let theme = localStorage.getItem('mdbook-theme');
+                let sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            const default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? default_dark_theme : default_light_theme;
+            let theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            const html = document.documentElement;
+            html.classList.remove('light')
+            html.classList.add(theme);
+            html.classList.add("js");
+        </script>
+
+        <input type="checkbox" id="mdbook-sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            let sidebar = null;
+            const sidebar_toggle = document.getElementById("mdbook-sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+                sidebar_toggle.checked = false;
+            }
+            if (sidebar === 'visible') {
+                sidebar_toggle.checked = true;
+            } else {
+                html.classList.remove('sidebar-visible');
+            }
+        </script>
+
+        <nav id="mdbook-sidebar" class="sidebar" aria-label="Table of contents">
+            <!-- populated by js -->
+            <mdbook-sidebar-scrollbox class="sidebar-scrollbox"></mdbook-sidebar-scrollbox>
+            <noscript>
+                <iframe class="sidebar-iframe-outer" src="../../../../toc.html"></iframe>
+            </noscript>
+            <div id="mdbook-sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <div id="mdbook-page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                <div id="mdbook-menu-bar-hover-placeholder"></div>
+                <div id="mdbook-menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="mdbook-sidebar-toggle" class="icon-button" for="mdbook-sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="mdbook-sidebar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M0 96C0 78.3 14.3 64 32 64H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32C14.3 128 0 113.7 0 96zM0 256c0-17.7 14.3-32 32-32H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32c-17.7 0-32-14.3-32-32zM448 416c0 17.7-14.3 32-32 32H32c-17.7 0-32-14.3-32-32s14.3-32 32-32H416c17.7 0 32 14.3 32 32z"/></svg></span>
+                        </label>
+                        <button id="mdbook-theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="mdbook-theme-list">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M371.3 367.1c27.3-3.9 51.9-19.4 67.2-42.9L600.2 74.1c12.6-19.5 9.4-45.3-7.6-61.2S549.7-4.4 531.1 9.6L294.4 187.2c-24 18-38.2 46.1-38.4 76.1L371.3 367.1zm-19.6 25.4l-116-104.4C175.9 290.3 128 339.6 128 400c0 3.9 .2 7.8 .6 11.6c1.8 17.5-10.2 36.4-27.8 36.4H96c-17.7 0-32 14.3-32 32s14.3 32 32 32H240c61.9 0 112-50.1 112-112c0-2.5-.1-5-.2-7.5z"/></svg></span>
+                        </button>
+                        <ul id="mdbook-theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-default_theme">Auto</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-ayu">Ayu</button></li>
+                        </ul>
+                        <button id="mdbook-search-toggle" class="icon-button" type="button" title="Search (`/`)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="/ s" aria-controls="mdbook-searchbar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M416 208c0 45.9-14.9 88.3-40 122.7L502.6 457.4c12.5 12.5 12.5 32.8 0 45.3s-32.8 12.5-45.3 0L330.7 376c-34.4 25.2-76.8 40-122.7 40C93.1 416 0 322.9 0 208S93.1 0 208 0S416 93.1 416 208zM208 352c79.5 0 144-64.5 144-144s-64.5-144-144-144S64 128.5 64 208s64.5 144 144 144z"/></svg></span>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">Bingtan&#x27;s Wiki</h1>
+
+                    <div class="right-buttons">
+                        <a href="../../../../print.html" title="Print this book" aria-label="Print this book">
+                            <span class=fa-svg id="print-button"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M128 0C92.7 0 64 28.7 64 64v96h64V64H354.7L384 93.3V160h64V93.3c0-17-6.7-33.3-18.7-45.3L400 18.7C388 6.7 371.7 0 354.7 0H128zM384 352v32 64H128V384 368 352H384zm64 32h32c17.7 0 32-14.3 32-32V256c0-35.3-28.7-64-64-64H64c-35.3 0-64 28.7-64 64v96c0 17.7 14.3 32 32 32H64v64c0 35.3 28.7 64 64 64H384c35.3 0 64-28.7 64-64V384zm-16-88c-13.3 0-24-10.7-24-24s10.7-24 24-24s24 10.7 24 24s-10.7 24-24 24z"/></svg></span>
+                        </a>
+                        <a href="https://github.com/lubingtan/lubingtan.github.io" title="Git repository" aria-label="Git repository">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 496 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M165.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6zm-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3zm44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9zM244.8 8C106.1 8 0 113.3 0 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C428.2 457.8 496 362.9 496 252 496 113.3 383.5 8 244.8 8zM97.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1zm-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7zm32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1zm-11.4-14.7c-1.6 1-1.6 3.6 0 5.9 1.6 2.3 4.3 3.3 5.6 2.3 1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2z"/></svg></span>
+                        </a>
+                        <a href="https://github.com/lubingtan/lubingtan.github.io/edit/main/src/docs/Cloud_Native/Kubernetes/Scheduling/godel-scheduler.md" title="Suggest an edit" aria-label="Suggest an edit" rel="edit">
+                            <span class=fa-svg id="git-edit-button"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M421.7 220.3l-11.3 11.3-22.6 22.6-205 205c-6.6 6.6-14.8 11.5-23.8 14.1L30.8 511c-8.4 2.5-17.5 .2-23.7-6.1S-1.5 489.7 1 481.2L38.7 353.1c2.6-9 7.5-17.2 14.1-23.8l205-205 22.6-22.6 11.3-11.3 33.9 33.9 62.1 62.1 33.9 33.9zM96 353.9l-9.3 9.3c-.9 .9-1.6 2.1-2 3.4l-25.3 86 86-25.3c1.3-.4 2.5-1.1 3.4-2l9.3-9.3H112c-8.8 0-16-7.2-16-16V353.9zM453.3 19.3l39.4 39.4c25 25 25 65.5 0 90.5l-14.5 14.5-22.6 22.6-11.3 11.3-33.9-33.9-62.1-62.1L314.3 67.7l11.3-11.3 22.6-22.6 14.5-14.5c25-25 65.5-25 90.5 0z"/></svg></span>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="mdbook-search-wrapper" class="hidden">
+                    <form id="mdbook-searchbar-outer" class="searchbar-outer">
+                        <div class="search-wrapper">
+                            <input type="search" id="mdbook-searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="mdbook-searchresults-outer" aria-describedby="searchresults-header">
+                            <div class="spinner-wrapper">
+                                <span class=fa-svg id="fa-spin"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M304 48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zm0 416c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM48 304c26.5 0 48-21.5 48-48s-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48zm464-48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM142.9 437c18.7-18.7 18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zm0-294.2c18.7-18.7 18.7-49.1 0-67.9S93.7 56.2 75 75s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zM369.1 437c18.7 18.7 49.1 18.7 67.9 0s18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9z"/></svg></span>
+                            </div>
+                        </div>
+                    </form>
+                    <div id="mdbook-searchresults-outer" class="searchresults-outer hidden">
+                        <div id="mdbook-searchresults-header" class="searchresults-header"></div>
+                        <ul id="mdbook-searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('mdbook-sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('mdbook-sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#mdbook-sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="mdbook-content" class="content">
+                    <main>
+                        <h1 id="gödel-scheduler多分片乐观并发的在离线统一调度器"><a class="header" href="#gödel-scheduler多分片乐观并发的在离线统一调度器">Gödel Scheduler：多分片、乐观并发的在离线统一调度器</a></h1>
+<p>Gödel 是字节跳动 <a href="https://github.com/kubewharf">KubeWharf</a> 开源的 Kubernetes 兼容调度器，目标是在同一个资源池里同时调度在线任务（guaranteed）和离线任务（best-effort），并把大规模集群的调度吞吐做上去。它最反直觉的地方不是算法，而是<strong>进程拆分</strong>：把 kube-scheduler 的一个进程拆成 dispatcher（单活）、scheduler（多分片）、binder（单活）三个组件，组件之间用 <strong>Pod 注解</strong>串成一条状态机，用“先乐观 assume、后由 binder 收敛冲突”的方式换取吞吐。</p>
+<p>本页回答三个问题：</p>
+<ol>
+<li>三个组件各管什么，为什么必须拆成三个；</li>
+<li>“乐观并发”到底在哪里收敛冲突，失败时怎么回滚；</li>
+<li>unit/gang、节点分区、在离线分流这些设计，对实际落地意味着什么。</li>
+</ol>
+<blockquote>
+<p>版本基线：<code>main@90de2d0dd7e8e4dc99ef36b34b91a30fc171b368</code>（2026-03-02，仓库 <code>.repos/godel-scheduler</code>）。依赖 <code>k8s.io/api|apiserver|client-go v0.24.6</code>，README 标称支持 Kubernetes <strong>1.21.4–1.24.6</strong>；仓库<strong>没有 tag/release</strong>，下文所有默认值、行为都以该 commit 为准。外部背景来自 SoCC 2023 论文与官方发布文章，会单独标注。</p>
+</blockquote>
+<h2 id="先说结论"><a class="header" href="#先说结论">先说结论</a></h2>
+<ol>
+<li><strong>它优化的是吞吐和规模，不是调度质量。</strong> 默认 profile 只配了 8 个 Filter，<strong>一个 Score 插件都没有</strong>；可行节点里同分随机挑一个（<a href="https://github.com/kubewharf/godel-scheduler/blob/90de2d0dd7e8e4dc99ef36b34b91a30fc171b368/pkg/scheduler/factory.go#L52-L107"><code>factory.go</code></a>、<a href="https://github.com/kubewharf/godel-scheduler/blob/90de2d0dd7e8e4dc99ef36b34b91a30fc171b368/pkg/scheduler/core/pod_scheduler/pod_scheduler.go#L778-L835"><code>pod_scheduler.go</code></a>）。装箱、打分、拓扑亲和都要自己显式配置。</li>
+<li><strong>“乐观并发”的收敛点是 binder，不是分布式锁。</strong> 多个 scheduler 各自 assume，binder 单活串行做冲突/拓扑/PDB 检查，再统一 Bind。代价是 binder 成为全局吞吐的串行点（也是故障切换点）（<a href="https://github.com/kubewharf/godel-scheduler/blob/90de2d0dd7e8e4dc99ef36b34b91a30fc171b368/pkg/binder/godel_binder.go#L68-L70"><code>godel_binder.go</code></a>）。</li>
+<li><strong>gang 不是 filter 插件。</strong> 它由三处共同保证：dispatcher 等 <code>minMember</code> 个 Pod 到齐才分发、scheduler 在 unit 级判定成功数、binder 整组检查失败则整组拒绝。<code>Coscheduling</code> 插件的 <code>Filter</code> 是空实现（<a href="https://github.com/kubewharf/godel-scheduler/blob/90de2d0dd7e8e4dc99ef36b34b91a30fc171b368/pkg/scheduler/framework/plugins/coscheduling/coscheduling.go#L98-L100"><code>coscheduling.go</code></a>）。</li>
+<li><strong>节点分区是“逻辑分区”。</strong> scheduler 先扫自己的分区，找不到再扫全集群；<code>NodePartitionType=Physical/Logical</code> 只赋值、没有消费点。节点自动分区（<code>DispatcherNodeShuffle</code>）默认关闭。</li>
+<li><strong>开源版不等于论文里的 Gödel。</strong> 论文/README 提到的 quota management、DRF/fair share 在仓库里只有 <code>policy/manager.go</code> 的 TODO；也没有 PodGroup 控制器，PodGroup 需要外部平台创建；在离线混部的资源隔离依赖 Katalyst，不在本仓。</li>
+<li><strong>成熟度要打折看。</strong> dispatcher/binder 都是单活组件、无 release、12 位贡献者、2025 年后仅 9 个提交；它更像一套“可参考、可 fork 的大规模调度架构”，不是开箱即用的社区发行版。</li>
+</ol>
+<h2 id="一项目画像它到底在解决什么"><a class="header" href="#一项目画像它到底在解决什么">一、项目画像：它到底在解决什么</a></h2>
+<p>Gödel 的出发点是字节跳动内部的两个现实问题：</p>
+<ul>
+<li><strong>集群大、Pod 多</strong>：单集群到 2 万+ 节点、100 万+ Pod 后，kube-scheduler 的串行过滤/打分成为瓶颈；</li>
+<li><strong>在线/离线混部</strong>：在线任务要低延迟、离线任务要吞吐，两类负载共享资源池才能把利用率做高（官方口径 &gt;60%，行业平均 &lt;30%）。</li>
+</ul>
+<p>围绕这两个问题，它做了三件事：把选点过程并行化、把一个调度器拆成可水平扩展的多个分片、把“在线/离线”做成两条独立的调度 workflow。SoCC 2023 的论文标题就是 <em>Gödel: Unified Large-Scale Resource Management and Scheduling at ByteDance</em>（pp.308–323，<a href="https://doi.org/10.1145/3620678.3624663">DOI</a>），官方发布文章给出的数字是：单分片 2000+ Pods/s、多分片 5000+ Pods/s、最大单集群 2 万+ 节点 / 100 万+ Pods（<a href="https://www.infoq.cn/article/zio3yh3irgucfkir2bqx">InfoQ 报道</a>）。</p>
+<p>但<strong>开源仓库的边界</strong>需要说清楚：</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>能力</th><th>仓库里有什么</th><th>仓库里没有什么</th></tr>
+</thead>
+<tbody>
+<tr><td>调度核心</td><td>dispatcher/scheduler/binder 三组件、unit 双层模型、抢占、预留、拓扑亲和</td><td>DRA、1.25+ 新特性</td></tr>
+<tr><td>配额/公平</td><td><code>DRFResource</code> 类型、<code>policy/manager.go</code> 的 TODO</td><td>配额队列、DRF/FairShare 实现、Queue CRD</td></tr>
+<tr><td>工作负载接入</td><td>PodGroup/Reservation/Movement CRD、binder 的 PodGroup 状态机</td><td>PodGroup 控制器（自动创建/补建）</td></tr>
+<tr><td>混部隔离</td><td>依赖 Katalyst 的 QoS 注解与 NMNode/CustomNodeResource</td><td>Katalyst 本身（独立仓库）</td></tr>
+<tr><td>版本/发布</td><td>可按 commit 构建</td><td>tag、release、兼容性矩阵、升级路径</td></tr>
+</tbody>
+</table>
+</div>
+<h2 id="二架构一条-pod-要经过四个组件"><a class="header" href="#二架构一条-pod-要经过四个组件">二、架构：一条 Pod 要经过四个组件</a></h2>
+<pre class="mermaid">flowchart LR
+    U["用户 / 平台"] --&gt;|"创建 Pod + PodGroup"| API["kube-apiserver"]
+    API --&gt;|"watch pending"| D["dispatcher（单活）&lt;br/&gt;排队 / 选分片 / 节点分区"]
+    D --&gt;|"PATCH pod-state=dispatched&lt;br/&gt;selected-scheduler=shard"| API
+    API --&gt;|"watch dispatched"| S["scheduler × N（分片）&lt;br/&gt;unit 级调度 + 并行过滤/打分"]
+    S --&gt;|"PATCH pod-state=assumed&lt;br/&gt;assumed-node / nominated-node"| API
+    API --&gt;|"watch assumed"| B["binder（单活）&lt;br/&gt;冲突 / 拓扑 / PDB 检查"]
+    B --&gt;|"删除 victim + Bind"| API
+    API --&gt; K["kubelet 启动 Pod"]
+    CM["controller-manager&lt;br/&gt;Reservation 控制器"] --&gt; API
+</pre>
+
+<p>四个常驻组件的分工：</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>组件</th><th>实例数</th><th>负责</th><th>不负责</th></tr>
+</thead>
+<tbody>
+<tr><td><code>dispatcher</code></td><td>1（单活）</td><td>应用排队、按 unit 聚合、给 Pod 选 scheduler 分片、节点分区维护、异常 Pod 状态修复</td><td>不做选点、不 Bind</td></tr>
+<tr><td><code>scheduler</code></td><td>N（分片）</td><td>按自己的节点分区做过滤/打分、unit/gang 判定、抢占选 victim、把结果写成 assumed 注解</td><td>不 Bind、不删 victim</td></tr>
+<tr><td><code>binder</code></td><td>1（单活）</td><td>对多个 scheduler 的 assume 结果做冲突收敛、跨节点拓扑/PDB 复核、删 victim、Bind、推进 PodGroup 状态</td><td>不做常规选点</td></tr>
+<tr><td><code>controller-manager</code></td><td>1（选主）</td><td>目前只注册了 <code>reservation</code> 控制器（<a href="https://github.com/kubewharf/godel-scheduler/blob/90de2d0dd7e8e4dc99ef36b34b91a30fc171b368/cmd/controller/app/controller_manager.go#L428-L441"><code>controller_manager.go</code></a>）</td><td>不创建 PodGroup</td></tr>
+</tbody>
+</table>
+</div>
+<p>这条链路里有一次 <strong>Pod 状态机的完整闭环</strong>，值得按顺序看一遍：</p>
+<ol>
+<li>平台创建 Pod，<code>schedulerName</code> 指向 <code>godel-scheduler</code>（高层名字）；如果属于某个 gang，还要先创建 <code>PodGroup</code>（<code>scheduling.godel.kubewharf.io/v1alpha1</code>），Pod 上同时打 label 和 annotation <code>godel.bytedance.com/pod-group-name</code>。</li>
+<li>dispatcher watch 到 pending Pod。属于 PodGroup 的，先攒在 unit 里，等 Pod 数 ≥ <code>minMember</code> 才放行；普通 Pod 直接进 FIFO。</li>
+<li>dispatcher 为 Pod 选一个 scheduler 分片，PATCH 写 <code>pod-state=dispatched</code>、<code>selected-scheduler=&lt;shard&gt;</code>、<code>initial-handled-timestamp</code>（<a href="https://github.com/kubewharf/godel-scheduler/blob/90de2d0dd7e8e4dc99ef36b34b91a30fc171b368/pkg/dispatcher/dispatcher.go#L460-L484"><code>dispatcher.go#L460-L484</code></a>）。</li>
+<li>被选中的 scheduler 通过 <code>selected-scheduler</code> 过滤事件，把 Pod 归入对应的 unit，放进 <code>(subCluster, GT/BE)</code> 矩阵里的某条队列。</li>
+<li>scheduler 取 unit（不是单个 Pod），更新 snapshot，跑 unit 级 Locating/Grouping 插件，再对每个 node group 逐 Pod 选点。</li>
+<li>选点先扫本分区（in-partition）、再扫全集群（out-of-partition）；过滤并行、找到足够可行节点就提前停。</li>
+<li>选中的 Pod 在 cache 里 assume，然后 <strong>并行 PATCH</strong> 写 <code>pod-state=assumed</code> + <code>assumed-node</code>（或抢占时的 <code>nominated-node</code>）（<a href="https://github.com/kubewharf/godel-scheduler/blob/90de2d0dd7e8e4dc99ef36b34b91a30fc171b368/pkg/scheduler/core/unit_scheduler/unit_scheduler.go#L775-L857"><code>unit_scheduler.go#L775-L857</code></a>）。</li>
+<li>binder watch 到 assumed Pod，按 unit 做六个 stage 的检查（见 §六）。</li>
+<li>检查通过：binder 删 victim（如有）、并行 <code>Bind</code> 写 <code>spec.nodeName</code>；失败：整组打回 pending，scheduler 重新调度。</li>
+<li>kubelet 看到 <code>spec.nodeName</code> 后启动容器；binder 的 PodGroup 控制器把 PodGroup phase 推进到 <code>Scheduled</code>。</li>
+</ol>
+<blockquote>
+<p>这条链路也解释了吞吐优化从哪里来：dispatcher 和 binder 把“排队/冲突处理”从选点路径上剥离，scheduler 只做纯计算 + 一次注解写；多分片把节点扫描切小；unit 把 Pod 批量处理。代价是组件多、状态多、排障链路长。</p>
+</blockquote>
+<h2 id="三pod-状态机注解就是控制面"><a class="header" href="#三pod-状态机注解就是控制面">三、Pod 状态机：注解就是控制面</a></h2>
+<p>组件之间没有 RPC，状态全部落在 Pod 注解上。核心键（<a href="https://github.com/kubewharf/godel-scheduler/blob/90de2d0dd7e8e4dc99ef36b34b91a30fc171b368/pkg/util/pod/podstate.go#L30-L98"><code>podstate.go</code></a>）：</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>注解</th><th>含义</th><th>写入方</th></tr>
+</thead>
+<tbody>
+<tr><td><code>godel.bytedance.com/pod-state</code></td><td><code>pending</code> / <code>dispatched</code> / <code>assumed</code>（bound 用 <code>spec.nodeName</code> 表示）</td><td>dispatcher / scheduler</td></tr>
+<tr><td><code>godel.bytedance.com/selected-scheduler</code></td><td>负责这个 Pod 的分片名</td><td>dispatcher</td></tr>
+<tr><td><code>godel.bytedance.com/assumed-node</code></td><td>scheduler 选中的节点（尚未 Bind）</td><td>scheduler</td></tr>
+<tr><td><code>godel.bytedance.com/nominated-node</code></td><td>抢占时提名的节点 + victim 列表</td><td>scheduler</td></tr>
+<tr><td><code>godel.bytedance.com/pod-group-name</code></td><td>所属 PodGroup（label + annotation 都要）</td><td>平台/控制器</td></tr>
+<tr><td><code>godel.bytedance.com/pod-resource-type</code></td><td><code>guaranteed</code> / <code>best-effort</code>，决定进 GT 还是 BE workflow</td><td>平台</td></tr>
+<tr><td><code>godel.bytedance.com/pod-launcher</code></td><td><code>kubelet</code> / <code>node-manager</code>，决定走哪套 base plugins</td><td>平台</td></tr>
+</tbody>
+</table>
+</div>
+<p>状态判定是“注解 + <code>spec.nodeName</code>”的组合，不是单一字段：</p>
+<ul>
+<li><code>PendingPod</code>：state 为空或 pending、没有 selected-scheduler、没有 assumed/nominated node、<code>spec.nodeName</code> 为空；</li>
+<li><code>DispatchedPod</code>：state=dispatched、selected-scheduler 非空、没有 assumed/nominated node；</li>
+<li><code>AssumedPod</code>：state=assumed、有 selected-scheduler、assumed-node 或 nominated-node 恰好一个；</li>
+<li><code>BoundPod</code>：<code>spec.nodeName</code> 非空。</li>
+</ul>
+<p>任何不满足上述组合的 Pod 都被视为 <code>AbnormalPodState</code>，由 dispatcher 的 <code>PodStateReconciler</code> 捞出来重置。这个设计的好处是<strong>组件无状态、重启后靠 watch 重建</strong>；坏处是：</p>
+<ul>
+<li>每个 Pod 至少 2 次 PATCH + 1 次 Bind，抢占还要删 victim，apiserver 写放大明显；</li>
+<li>注解是“事实来源”，任何第三方改了注解都可能被判定为 abnormal；</li>
+<li>排障必须先看注解，不能只看 Pod phase（<code>kubectl get pod</code> 显示 Pending 时，可能已经 dispatched/assumed）。</li>
+</ul>
+<h2 id="四dispatcher排队分发与分区"><a class="header" href="#四dispatcher排队分发与分区">四、Dispatcher：排队、分发与分区</a></h2>
+<h3 id="41-四段队列实际是-fifo"><a class="header" href="#41-四段队列实际是-fifo">4.1 四段队列，实际是 FIFO</a></h3>
+<p><code>Dispatcher.Run</code>（<a href="https://github.com/kubewharf/godel-scheduler/blob/90de2d0dd7e8e4dc99ef36b34b91a30fc171b368/pkg/dispatcher/dispatcher.go#L159-L184"><code>dispatcher.go#L159</code></a>）起了几条循环：</p>
+<pre><code class="language-text">Add event ──► UnitInfos（按 PodGroup 聚合，等 minMember）
+                 │  ready
+                 ▼
+          FIFOPendingPodsQueue ──► SortedPodsQueue ──► dispatchingPod（并发 goroutine）
+</code></pre>
+<ul>
+<li><code>UnitInfos</code>：按 unit 聚合未排序 Pod；<code>readyToBeDispatched</code> 决定 gang 能否放行（<a href="https://github.com/kubewharf/godel-scheduler/blob/90de2d0dd7e8e4dc99ef36b34b91a30fc171b368/pkg/dispatcher/internal/queue/unit.go#L358-L384"><code>unit.go#L358-L384</code></a>）。</li>
+<li><code>FIFOPendingPodsQueue</code>：FIFO。</li>
+<li><code>SortedPodsQueue</code>：名字叫 sorted，实现是 <code>SortedFIFO</code>（<a href="https://github.com/kubewharf/godel-scheduler/blob/90de2d0dd7e8e4dc99ef36b34b91a30fc171b368/pkg/dispatcher/internal/queue/sorted_queue.go#L44-L60"><code>sorted_queue.go#L44-L60</code></a>），<strong>没有优先级排序</strong>。</li>
+</ul>
+<p>官方博客说 dispatcher 有 “Sorting Policy Manager”，代码里对应的是 <code>pkg/dispatcher/policy/manager.go</code>——整个文件只有 TODO，注释说将来要管 quota queue、application、DRF/FairShare。<code>DRFResource</code> 类型存在但没被调度路径使用。<strong>开源版的 dispatcher 是 FIFO 分发，不是按优先级/份额分发。</strong></p>
+<h3 id="42-选哪个-scheduler-分片"><a class="header" href="#42-选哪个-scheduler-分片">4.2 选哪个 scheduler 分片</a></h3>
+<p>三条路径（<a href="https://github.com/kubewharf/godel-scheduler/blob/90de2d0dd7e8e4dc99ef36b34b91a30fc171b368/pkg/dispatcher/dispatcher.go#L408-L459"><code>dispatcher.go#L408-L459</code></a>）：</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>场景</th><th>策略</th><th>目的</th></tr>
+</thead>
+<tbody>
+<tr><td>Pod 属于 PodGroup</td><td>unit 第一次分发时选一个 scheduler，之后整个 unit 粘住；scheduler 失效才重选</td><td>gang 的成员必须落在同一个分片，否则 unit 语义失效</td></tr>
+<tr><td>普通 Pod + <code>SupportRescheduling</code> 开启</td><td>按 owner（Deployment/RS 等）粘住同一个 scheduler</td><td>同一 workload 的 Pod 集中，便于复用 owner 级缓存</td></tr>
+<tr><td>普通 Pod（默认）</td><td>选“已分发未绑定 Pod 数”最少的分片；并列时 reservoir sampling 随机</td><td>分片间负载均衡</td></tr>
+</tbody>
+</table>
+</div>
+<p>“已分发未绑定 Pod 数”来自 dispatcher 内存里的 <code>DispatchInfo</code>，选完会先 <code>AddPodInAdvance</code> 记账，避免多个 dispatcher goroutine 同时选中同一个分片（<a href="https://github.com/kubewharf/godel-scheduler/blob/90de2d0dd7e8e4dc99ef36b34b91a30fc171b368/pkg/dispatcher/internal/store/dispatch.go#L230-L258"><code>dispatch.go#L230-L258</code></a>）。这是<strong>进程内计数</strong>，dispatcher 重启后靠已 dispatched 的 Pod 重建。</p>
+<h3 id="43-节点分区逻辑分区--心跳"><a class="header" href="#43-节点分区逻辑分区--心跳">4.3 节点分区：逻辑分区 + 心跳</a></h3>
+<p>节点用注解 <code>godel.bytedance.com/scheduler-name</code> 声明归属（<a href="https://github.com/kubewharf/godel-scheduler/blob/90de2d0dd7e8e4dc99ef36b34b91a30fc171b368/pkg/util/node/node_util.go#L20-L30"><code>node_util.go#L20-L30</code></a>）。scheduler 的 cache 只把注解等于自己的节点放进 in-partition，其余放 out-of-partition（<a href="https://github.com/kubewharf/godel-scheduler/blob/90de2d0dd7e8e4dc99ef36b34b91a30fc171b368/pkg/scheduler/cache/commonstores/node_store/node_store.go#L127-L142"><code>node_store.go#L127</code></a>、<a href="https://github.com/kubewharf/godel-scheduler/blob/90de2d0dd7e8e4dc99ef36b34b91a30fc171b368/pkg/scheduler/cache/snapshot.go#L108-L120"><code>snapshot.go#L108-L120</code></a>）。</p>
+<p>分区维护有两套机制：</p>
+<ul>
+<li><strong>Scheduler CRD 心跳</strong>：scheduler 每 30s 更新 <code>Scheduler.Status.LastUpdateTime</code>；dispatcher 超过 <strong>2 分钟</strong>没看到更新就判定 inactive（<a href="https://github.com/kubewharf/godel-scheduler/blob/90de2d0dd7e8e4dc99ef36b34b91a30fc171b368/pkg/dispatcher/scheduler-maintainer/maintainer_util.go#L94-L112"><code>maintainer_util.go#L94-L112</code></a>）。</li>
+<li><strong>NodeShuffler</strong>：把新节点分给“当前节点数最少”的活跃 scheduler；每分钟检查一次，当最多分片节点数 &gt; 2×最少分片节点数时迁移节点（<a href="https://github.com/kubewharf/godel-scheduler/blob/90de2d0dd7e8e4dc99ef36b34b91a30fc171b368/pkg/dispatcher/node-shuffler/node_shuffler.go#L211-L296"><code>node_shuffler.go#L211-L296</code></a>）。</li>
+</ul>
+<p>三个坑：</p>
+<ol>
+<li><code>DispatcherNodeShuffle</code> <strong>默认 false</strong>（<a href="https://github.com/kubewharf/godel-scheduler/blob/90de2d0dd7e8e4dc99ef36b34b91a30fc171b368/pkg/features/godel_features.go#L102-L113"><code>godel_features.go#L102-L113</code></a>）。不开的话，节点不会自动打注解，所有节点都是 out-of-partition，分区优化退化成“扫全集群”。</li>
+<li><code>NodePartitionType</code>（Physical/Logical）只被赋值，从未被读取。<code>pod_scheduler.go:443</code> 的注释说“Logical 才允许扫分区外”，实际代码无条件 fallback 到 out-of-partition（<a href="https://github.com/kubewharf/godel-scheduler/blob/90de2d0dd7e8e4dc99ef36b34b91a30fc171b368/pkg/scheduler/core/pod_scheduler/pod_scheduler.go#L428-L461"><code>pod_scheduler.go#L428-L461</code></a>）。所以这不是“严格分区”，只是“优先本分区”。</li>
+<li>dispatcher 是单活组件：代码支持选主（默认 <code>LeaderElect=true</code>），但同一时刻只有一个活跃实例，manifest 里也显式写了 <code>--leader-elect=false</code>；它挂了之后，新 Pod 不会被分发，已 dispatched 的 Pod 仍可能被 scheduler 处理，恢复依赖重启（或选主切换）和 reconciler 重建内存状态。</li>
+</ol>
+<h2 id="五schedulerunit-与-pod-双层"><a class="header" href="#五schedulerunit-与-pod-双层">五、Scheduler：unit 与 Pod 双层</a></h2>
+<h3 id="51-workflow-矩阵gtbe--subcluster"><a class="header" href="#51-workflow-矩阵gtbe--subcluster">5.1 workflow 矩阵：GT/BE × subCluster</a></h3>
+<p><code>SwitchType</code> 是一个 int64 位图：低 31 位表示 GT（guaranteed），高 31 位表示 BE（best-effort），每一位对应一个 subCluster（<a href="https://github.com/kubewharf/godel-scheduler/blob/90de2d0dd7e8e4dc99ef36b34b91a30fc171b368/pkg/framework/api/switch.go#L26-L74"><code>switch.go#L26-L34</code></a>）。启动时：</p>
+<ul>
+<li><code>SchedulerConcurrentScheduling</code> 默认 true：至少创建 default subcluster 的 GT + BE 两条 workflow；</li>
+<li><code>SchedulerSubClusterConcurrentScheduling</code> 默认 true：再为配置里的每个 subcluster 各建 GT + BE；</li>
+<li>每条 workflow 有自己的 queue、snapshot、unit scheduler、reconciler、debugger，共享底层 cache（<a href="https://github.com/kubewharf/godel-scheduler/blob/90de2d0dd7e8e4dc99ef36b34b91a30fc171b368/pkg/scheduler/scheduler.go#L176-L195"><code>scheduler.go#L176-L195</code></a>）。</li>
+</ul>
+<p>这意味着<strong>在线/离线在调度链路上是隔离的</strong>：两类 Pod 走不同的队列、不同的 snapshot、不同的并发度，不会互相排队；但它们仍然共享同一个节点池和同一个 cache，真正的资源隔离（cgroup、QoS、压制）要靠 Katalyst，不在本仓。换句话说，这里隔离的是“排队与选点”，不是“运行时资源”。</p>
+<p>Pod 进哪条 workflow 由 <code>pod-resource-type</code> 和 <code>nodeSelector[subClusterKey]</code> 决定（<a href="https://github.com/kubewharf/godel-scheduler/blob/90de2d0dd7e8e4dc99ef36b34b91a30fc171b368/pkg/scheduler/switch.go#L394-L406"><code>switch.go#L394-L406</code></a>）。这里有一个<strong>单向隔离</strong>的细节：节点的 switch type 总是包含 default 位（<code>DefaultSubClusterSwitchType</code>），而 Pod 的 switch type 只由自己的 nodeSelector 决定（<a href="https://github.com/kubewharf/godel-scheduler/blob/90de2d0dd7e8e4dc99ef36b34b91a30fc171b368/pkg/scheduler/switch.go#L367-L406"><code>switch.go#L367-L406</code></a>）。因此：带 nodeSelector 的 Pod 只落在本 subcluster 的节点上；<strong>不带 nodeSelector 的 Pod 仍在 default workflow，而 default workflow 能看到所有节点</strong>，包括 subcluster 专属节点。想让 subcluster 真正隔离，要么保证 default 负载不进入这些节点（taint/nodeSelector），要么要求所有 Pod 都显式写 nodeSelector。</p>
+<h3 id="52-unit-队列优先级--大-pod-优先"><a class="header" href="#52-unit-队列优先级--大-pod-优先">5.2 unit 队列：优先级 + 大 Pod 优先</a></h3>
+<p>scheduler 的队列按 <strong>unit</strong> 而不是 Pod 排序（<a href="https://github.com/kubewharf/godel-scheduler/blob/90de2d0dd7e8e4dc99ef36b34b91a30fc171b368/pkg/scheduler/queue/priority_queue.go#L77-L96"><code>priority_queue.go</code></a>）：</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>子队列</th><th>作用</th></tr>
+</thead>
+<tbody>
+<tr><td><code>readyQ</code> / <code>priorityHeap</code></td><td>可立即调度</td></tr>
+<tr><td><code>backoffQ</code></td><td>失败后退避，到期回 readyQ</td></tr>
+<tr><td><code>unschedulableQ</code></td><td>尝试过且判定不可调度，定期 flush</td></tr>
+<tr><td><code>waitingQ</code></td><td>等待某些条件（如被抢占者清理）</td></tr>
+</tbody>
+</table>
+</div>
+<p>默认排序（<a href="https://github.com/kubewharf/godel-scheduler/blob/90de2d0dd7e8e4dc99ef36b34b91a30fc171b368/pkg/plugins/unitqueuesort/default_priority_sort.go#L46-L79"><code>default_priority_sort.go#L46-L79</code></a>）：priority 降序 → <code>QueuePriorityScore</code> 降序 → <strong>单 Pod unit 按 CPU/memory request 降序</strong> → 入队时间。大 Pod 优先通常是为了减少碎片，但也意味着小 Pod 可能被持续插队。</p>
+<p>退避默认 10s 起、最大 300s（<a href="https://github.com/kubewharf/godel-scheduler/blob/90de2d0dd7e8e4dc99ef36b34b91a30fc171b368/pkg/scheduler/apis/config/types.go#L85-L102"><code>types.go#L85-L102</code></a>）。<code>DynamicSchedulingPriority</code> 默认 false，所以“重试越多优先级越低”的衰减逻辑默认不生效（<a href="https://github.com/kubewharf/godel-scheduler/blob/90de2d0dd7e8e4dc99ef36b34b91a30fc171b368/pkg/scheduler/queue/queue_scorer.go#L42-L50"><code>queue_scorer.go#L42-L50</code></a>）。</p>
+<h3 id="53-unit-调度与-gang-判定"><a class="header" href="#53-unit-调度与-gang-判定">5.3 unit 调度与 gang 判定</a></h3>
+<p><code>unitScheduler.Schedule</code>（<a href="https://github.com/kubewharf/godel-scheduler/blob/90de2d0dd7e8e4dc99ef36b34b91a30fc171b368/pkg/scheduler/core/unit_scheduler/unit_scheduler.go#L303-L468"><code>unit_scheduler.go#L303-L468</code></a>）的主线：</p>
+<pre><code class="language-text">nextUnit()
+  → constructSchedulingUnitInfo()           // MinMember / AllMember / EverScheduled
+  → UpdateSnapshot()
+  → RunLocatingPlugins()                    // DaemonSet / JobLevelAffinity / Reservation / Rescheduling / VirtualKubelet
+  → RunGroupingPlugin()                     // 按拓扑域拆 node group
+  → for each nodeGroup:
+        scheduleUnitInNodeGroup()
+        success = (EverScheduled &amp;&amp; successful&gt;0) || successful &gt;= MinMember
+        if success: applyToCache() + PersistSuccessfulPods(); break
+        else: reset + unreserve
+</code></pre>
+<p>两个容易忽略的语义：</p>
+<ul>
+<li><strong>首次调度</strong>要求成功数 ≥ <code>minMember</code>；<strong>已经调度过的 unit</strong>（扩缩容、滚动更新）只要求“至少成功一个”，避免每次扩容都等整个 gang 重新凑齐。这是 gang 与“成员组生命周期”的折中。</li>
+<li>unit 的成员是“这次一起进队的 Pod”，<code>AllMember</code> 可能大于 <code>minMember</code>。如果集群资源只够 minMember，多出来的成员会被留在 <code>NotScheduledDispatchedPodsKey</code> 里，不会阻塞整组。</li>
+</ul>
+<p>unit 级插件只有 6 个（<a href="https://github.com/kubewharf/godel-scheduler/blob/90de2d0dd7e8e4dc99ef36b34b91a30fc171b368/pkg/scheduler/framework/unitregistry.go#L40-L70"><code>unitregistry.go</code></a>）：<code>DaemonSet</code>（每个节点一个）、<code>JobLevelAffinity</code>（按拓扑分组/排序）、<code>Reservation</code>（预留匹配）、<code>Rescheduling</code>（配合 Movement）、<code>Noop</code>、<code>VirtualKubelet</code>。它们只负责“把候选节点缩小到某个 node group / node circle”，不做最终选点。</p>
+<h3 id="54-选点先本分区再全集群并行过滤默认不打分"><a class="header" href="#54-选点先本分区再全集群并行过滤默认不打分">5.4 选点：先本分区、再全集群、并行过滤、默认不打分</a></h3>
+<p>这是 Gödel 吞吐的核心，也是“调度质量”最容易被误解的地方。</p>
+<p><strong>过滤</strong>（<a href="https://github.com/kubewharf/godel-scheduler/blob/90de2d0dd7e8e4dc99ef36b34b91a30fc171b368/pkg/scheduler/core/pod_scheduler/pod_scheduler.go#L428-L590"><code>pod_scheduler.go#L428-L590</code></a>）：</p>
+<ol>
+<li>先 <code>InPartitionList()</code>；没有可行节点，再 <code>OutOfPartitionList()</code>。<strong>无条件 fallback</strong>。</li>
+<li>随机起点 <code>rand.Intn(size)</code>，避免每次都从同一批节点开始。</li>
+<li><code>numNodesToFind</code> 默认不是“全扫”：首次调度多成员或 long-running 任务 = <code>AllMember + 50</code>，其他 = <code>AllMember + 10</code>；显式配了 <code>PercentageOfNodesToScore</code> 才按百分比。</li>
+<li><code>parallelize.Until</code> 用 GOMAXPROCS 个 worker 并发跑 filter；用 adaptive attenuation 预测“已经够用了”就 <code>cancel()</code>，提前结束。</li>
+</ol>
+<p><strong>打分</strong>：<code>prioritizeNodes</code> 汇总 score 插件；<code>selectHostAndCacheResults</code> 取最高分，同分 reservoir sampling 随机。<strong>默认 base plugins 没有 Score 插件</strong>（<code>factory.go</code> 的 Filters/Searchings/Sortings 都在，但没有 Scores），所以所有节点同分 → 在可行节点中均匀随机。这解释了为什么它快：不需要对 3 万个节点算分、排序。</p>
+<p><strong>owner 级缓存</strong>：同一个 workload 的后续 Pod 会先查 isolated cache 里上次的可行节点（<code>GetCachedNodesAndSchedule</code>，<a href="https://github.com/kubewharf/godel-scheduler/blob/90de2d0dd7e8e4dc99ef36b34b91a30fc171b368/pkg/scheduler/core/pod_scheduler/pod_scheduler.go#L118-L166">L118-L166</a>），命中就只验证一个节点。这是“滚动更新时新 Pod 快速落位”的关键；副作用是 <strong>placement 会沿袭旧 Pod</strong>，节点不均衡时不会自动纠正。</p>
+<p><strong>默认插件清单</strong>（kubelet launcher，<a href="https://github.com/kubewharf/godel-scheduler/blob/90de2d0dd7e8e4dc99ef36b34b91a30fc171b368/pkg/scheduler/factory.go#L52-L107"><code>factory.go#L52-L107</code></a>）：</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>阶段</th><th>插件</th></tr>
+</thead>
+<tbody>
+<tr><td>Filter</td><td>PodLauncher、Coscheduling、NodeUnschedulable、NodeResourcesFit、NodePorts、VolumeBinding、NodeAffinity、TaintToleration</td></tr>
+<tr><td>Victim Searching</td><td>PodLauncherChecker、PreemptibilityChecker、NewlyStartedProtectionChecker、PriorityValueChecker、PDBChecker</td></tr>
+<tr><td>Victim Sorting</td><td>MinHighestPriority、MinPrioritySum、LeastVictims、LatestEarliestStartTime</td></tr>
+<tr><td>Score</td><td><strong>（空）</strong></td></tr>
+</tbody>
+</table>
+</div>
+<p>仓库里根本没有 <code>InterPodAffinity</code> 和 <code>PodTopologySpread</code> 插件；<code>NodeVolumeLimits</code> 有实现但默认未启用。要这些能力，得在 <code>GodelSchedulerConfiguration</code> 的 profile 里显式加插件和参数（能加的前提是仓库里有对应实现）。</p>
+<h3 id="55-抢占注解准入--多级检查"><a class="header" href="#55-抢占注解准入--多级检查">5.5 抢占：注解准入 + 多级检查</a></h3>
+<p>Gödel 的抢占不是“优先级低就能抢”，而是三道闸：</p>
+<ol>
+<li><strong>被抢占者必须可抢占</strong>：Pod 必须有 PriorityClass（没有就永远不能被抢，代码 TODO 承认这是历史策略）；Pod 注解 <code>godel.bytedance.com/can-be-preempted=true</code> 直接通过；Pod 注解未设置时才回退看 PriorityClass 上的同名注解；Pod 注解为 <code>false</code> 直接拒绝（<a href="https://github.com/kubewharf/godel-scheduler/blob/90de2d0dd7e8e4dc99ef36b34b91a30fc171b368/pkg/util/pod/util.go#L746-L768"><code>util.go#L746-L768</code></a>、<a href="https://github.com/kubewharf/godel-scheduler/blob/90de2d0dd7e8e4dc99ef36b34b91a30fc171b368/pkg/scheduler/framework/preemption-plugins/searching/preemptibilitychecker/preemptibilitychecker.go#L51-L75"><code>preemptibilitychecker.go#L51-L75</code></a>）。</li>
+<li><strong>保护期</strong>：<code>godel.bytedance.com/protection-duration-from-preemption</code>（秒）内不抢，避免刚启动的 Pod 被反复踢。</li>
+<li><strong>PDB + 优先级价值</strong>：<code>PDBChecker</code> 在 searching 阶段检查 <code>disruptionsAllowed</code>；<code>PriorityValueChecker</code> 在不确定时直接拒绝（<code>rejectNotSure=true</code>），宁可不错抢。</li>
+</ol>
+<p>victim 选择在 scheduler 内存里完成，但<strong>真正删除 victim 是在 binder</strong>。binder 会重新检查 victim 是否还是同一个 Pod、是否已被别的 preemptor 选中、PDB 是否仍然允许（<a href="https://github.com/kubewharf/godel-scheduler/blob/90de2d0dd7e8e4dc99ef36b34b91a30fc171b368/pkg/binder/godel_binder_algorithm.go#L30-L87"><code>CheckPreemptionPhase</code></a>）。这是“乐观并发”最典型的体现：scheduler 的抢占决策只是提名，binder 才是执行者。</p>
+<h2 id="六binder乐观并发的收敛点"><a class="header" href="#六binder乐观并发的收敛点">六、Binder：乐观并发的收敛点</a></h2>
+<p>binder 的注释一句话说清了它的存在理由：</p>
+<blockquote>
+<p>Binder watches for assumed pods from multiple schedulers, and binds pods if no conflicts, otherwise, rejects the pods.</p>
+</blockquote>
+<p>如果没有 binder，多个 scheduler 可能同时把两个 Pod assume 到同一个节点的最后一核 CPU 上；kube-scheduler 的单进程模型天然避免了这个问题，而多分片模型必须有一个串行点来收敛。binder 就是这个串行点。</p>
+<p><code>CheckAndBindUnit</code> 的六个 stage（<a href="https://github.com/kubewharf/godel-scheduler/blob/90de2d0dd7e8e4dc99ef36b34b91a30fc171b368/pkg/binder/godel_binder.go#L233-L301"><code>godel_binder.go#L233-L301</code></a>）：</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>stage</th><th>名称</th><th>检查/动作</th><th>失败后果</th></tr>
+</thead>
+<tbody>
+<tr><td>0</td><td>initialization</td><td>聚合 unit 的新任务/已 assume 任务，取 framework，解析 victims、reservation placeholder</td><td>单任务失败，unit 继续</td></tr>
+<tr><td>1</td><td>checkPreemption</td><td>victim 是否仍是原 Pod、是否被别的 preemptor 选走、PDB 是否仍允许</td><td>整组拒绝</td></tr>
+<tr><td>2</td><td>checkCrossNodeTopology</td><td>跨节点拓扑约束（如 gang 的拓扑域）</td><td>整组拒绝</td></tr>
+<tr><td>3</td><td>checkSameNodeConflicts</td><td>同节点资源/端口/卷/设备冲突，多个任务并行检查</td><td>整组拒绝</td></tr>
+<tr><td>4</td><td>assumeTask</td><td>在 binder cache 标记 victim、assume 新任务</td><td>整组拒绝</td></tr>
+<tr><td>5</td><td>apiCall</td><td>删 victim、并行 Bind（<code>bindTasks</code>）</td><td>任务级失败，重试/打回</td></tr>
+</tbody>
+</table>
+</div>
+<p>几个工程细节：</p>
+<ul>
+<li><strong>重试</strong>：<code>MaxRetryAttempts=3</code>（<a href="https://github.com/kubewharf/godel-scheduler/blob/90de2d0dd7e8e4dc99ef36b34b91a30fc171b368/pkg/binder/godel_binder.go#L64-L65"><code>godel_binder.go#L64-L65</code></a>），unit 超过 <code>scheduleTimeoutSeconds</code> 整组拒绝。</li>
+<li><strong>并发</strong>：取 unit 是单 goroutine 循环，但同节点冲突检查、Bind API 调用是并行的；victim 删除也是并行的（<code>DeleteVictimsAndBindTasks</code>）。</li>
+<li><strong>失败回滚</strong>：<code>RejectFailedTasks</code> 把 Pod 的 assumed 状态清掉、写事件，让 dispatcher/scheduler 重新来一遍。因为 Pod 还没 Bind，回滚不需要动 kubelet。</li>
+<li><strong>单活</strong>：binder 支持选主（默认开启），但同一时刻只有一个活跃实例；进程挂了所有 assume 都停在半路，选主切换后新实例从 informer 重建状态。dispatcher 的 reconciler 会把 stale dispatched/assumed 的 Pod 重置，恢复时间取决于超时配置。</li>
+</ul>
+<blockquote>
+<p>为什么不让 scheduler 直接 Bind？因为 Bind 是 apiserver 写、可能失败、可能和别的 scheduler 冲突；把它集中到一个组件，scheduler 就可以“纯内存计算 + 一次注解写”，吞吐更高。这是 Gödel 与 kube-scheduler 最大的架构差异。</p>
+</blockquote>
+<h2 id="七资源预留与重调度"><a class="header" href="#七资源预留与重调度">七、资源预留与重调度</a></h2>
+<p><strong>Reservation</strong>（<code>ResourceReservation</code> 默认 false）：</p>
+<ul>
+<li>用户在 Pod/Deployment 上打 <code>godel.bytedance.com/reservation=true</code> 和 <code>reservation-index</code>；</li>
+<li>Pod 删除时，controller-manager 创建 <code>Reservation</code> CRD，记录节点和资源；</li>
+<li>带相同 <code>reservation-index</code> 的“回填 Pod”优先匹配这个预留；预留以“placeholder 假 Pod”的形式占住节点资源；</li>
+<li>默认 TTL 60s，可由 Pod/Deployment 的 <code>reservation-ttl</code> 注解覆盖；超时未匹配则删除 Reservation。</li>
+</ul>
+<p>它的实际用途是<strong>缩容/重建时的资源保位</strong>（例如 Deployment 滚动更新、训练任务重启），避免“刚释放的资源被别的负载抢走”。注意：预留是“尽力匹配”，不是强制绑定；预留资源不可用时，回填 Pod 仍会去别处。</p>
+<p><strong>重调度</strong>（<code>SupportRescheduling</code> 默认 false）：</p>
+<ul>
+<li>scheduler/binder 消费 <code>Movement</code> CRD；</li>
+<li>推荐由独立的 <code>godel-rescheduler</code> 计算（全局最优、按 PDB 分批），本仓只负责执行；</li>
+<li><code>godel-rescheduler</code> 仓库 2025-04-14 创建后再无更新（93 stars），联调文档缺失。</li>
+</ul>
+<h2 id="八性能数字机制与成立条件"><a class="header" href="#八性能数字机制与成立条件">八、性能：数字、机制与成立条件</a></h2>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>数字</th><th>来源</th><th>成立条件</th></tr>
+</thead>
+<tbody>
+<tr><td>单分片 2000+ Pods/s、多分片 5000+ Pods/s</td><td>官方发布文章 / SoCC 论文</td><td>内部优化过的 K8s、特定硬件、关闭/降低日志、直接创建 Pod</td></tr>
+<tr><td>2 万+ 节点、100 万+ Pods</td><td>官方发布文章</td><td>字节内部生产集群，不是开源版 benchmark</td></tr>
+<tr><td>30k 节点下 ~1000 Pods/s（峰值 1300+），kube-scheduler ~300（峰值 430）</td><td>仓库 <a href="https://github.com/kubewharf/godel-scheduler/blob/90de2d0dd7e8e4dc99ef36b34b91a30fc171b368/docs/performance/best-practice.md"><code>best-practice.md</code></a></td><td>KWOK 模拟 30k 节点、Pod 创建 2000/s、共 80 万 Pod、3 分片、kube-scheduler QPS/Burst=10000、日志级别 4、events 独立 etcd</td></tr>
+</tbody>
+</table>
+</div>
+<p>机制上，快的原因可以逐条对上代码：</p>
+<ol>
+<li><strong>分区缩小扫描范围</strong>：每个 scheduler 只扫自己的节点，找不到才扫全集群。</li>
+<li><strong>并发过滤 + 提前停止</strong>：<code>parallelize.Until</code> + adaptive attenuation，只找 <code>AllMember+10/50</code> 个可行节点。</li>
+<li><strong>默认不打分</strong>：省掉 3 万节点的 score + 排序；同分随机选。</li>
+<li><strong>owner 级缓存</strong>：同一 workload 的后续 Pod 只验证一个缓存节点。</li>
+<li><strong>unit 批量</strong>：gang 成员一次处理，减少队列操作。</li>
+<li><strong>异步 Bind</strong>：scheduler 只写注解，binder 批量 Bind。</li>
+</ol>
+<p>但同一套设计也决定了瓶颈：</p>
+<ul>
+<li><strong>binder 单活</strong>：所有 unit 串行经过同一个 binder 进程（同 unit 内的冲突检查和 Bind API 调用才是并行的），吞吐上限与 unit 复杂度、victim 数量相关；</li>
+<li><strong>apiserver 写放大</strong>：每 Pod 2 次 PATCH + 1 次 Bind + 事件，比 kube-scheduler 多；</li>
+<li><strong>dispatcher 单活</strong>：FIFO + 单进程，突发流量下排队延迟会上升；</li>
+<li><strong>不排序/不打分</strong>：吞吐高，但放置质量依赖显式配置；默认行为在异构资源、拓扑敏感场景下不可接受。</li>
+</ul>
+<h2 id="九和原生--volcano--kueue-的对比"><a class="header" href="#九和原生--volcano--kueue-的对比">九、和原生 / Volcano / Kueue 的对比</a></h2>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>维度</th><th>kube-scheduler v1.37</th><th>Volcano v1.16</th><th>Kueue</th><th>Gödel</th></tr>
+</thead>
+<tbody>
+<tr><td>调度单元</td><td>Pod（+ workload 级 gang Beta）</td><td>Job → PodGroup → Pod</td><td>Workload（作业级准入）</td><td>Unit（SinglePod / PodGroup）</td></tr>
+<tr><td>gang</td><td>原生 <code>GangScheduling</code>（Permit，默认关）</td><td>默认 gang 插件，Session 内原子</td><td>不负责 gang，交给下层</td><td>unit 就绪 + minMember 判定 + binder 整组拒绝</td></tr>
+<tr><td>队列/配额</td><td>无配额，仅优先级</td><td>Queue（capacity/proportion/DRF）</td><td>ClusterQueue/LocalQueue + 借用</td><td>开源版无配额；论文里有，代码未实现</td></tr>
+<tr><td>抢占</td><td>默认抢占，PDB 插件</td><td>preempt/reclaim（需配置 action）</td><td>抢占由配额策略控制</td><td>注解准入 + 保护期 + PDB + 多级 victim 检查</td></tr>
+<tr><td>拓扑</td><td>TopologySpread/InterPodAffinity</td><td>HyperNode/网络拓扑</td><td>不负责</td><td>JobLevelAffinity（node group + node circle）</td></tr>
+<tr><td>绑定</td><td>scheduler 自己 Bind</td><td>scheduler 自己 Bind</td><td>不绑定</td><td>独立 binder，冲突收敛</td></tr>
+<tr><td>扩展方式</td><td>Framework 插件</td><td>Action + Plugin</td><td>控制器 + AdmissionCheck</td><td>四套框架：Pod / Unit / Preemption / Binder</td></tr>
+<tr><td>HA</td><td>多副本选主</td><td>多副本选主</td><td>多副本选主</td><td>scheduler 多分片；dispatcher/binder 单活（支持选主）</td></tr>
+<tr><td>K8s 兼容</td><td>同版本</td><td>跟进上游（v1.16 依赖 k8s 1.36）</td><td>1.29+</td><td>1.21.4–1.24.6（client-go 0.24）</td></tr>
+<tr><td>适用场景</td><td>通用</td><td>批处理/HPC/AI</td><td>多租户作业队列</td><td>超大规模、在离线混部、可 fork</td></tr>
+</tbody>
+</table>
+</div>
+<p>一句话选型：</p>
+<ul>
+<li>要<strong>通用、社区活跃、跟版本</strong>：原生 scheduler。</li>
+<li>要<strong>批作业 gang、队列配额、生态成熟</strong>：Volcano。</li>
+<li>要<strong>多租户作业准入 + 配额借用</strong>：Kueue（可与 Volcano/HAMi 组合）。</li>
+<li>要<strong>参考“万级节点、百万 Pod”的架构</strong>，或已有平台能承接 PodGroup/配额/混部：读 Gödel，按需 fork；不要指望开箱即用。</li>
+</ul>
+<h2 id="十落地评估适合谁怎么试"><a class="header" href="#十落地评估适合谁怎么试">十、落地评估：适合谁，怎么试</a></h2>
+<h3 id="适合"><a class="header" href="#适合">适合</a></h3>
+<ul>
+<li>单集群节点数 ≥ 数千，kube-scheduler 的吞吐/延迟已经成为瓶颈；</li>
+<li>有在线 + 离线两类负载，愿意用 <code>pod-resource-type</code> 和 subCluster 做调度链路隔离；</li>
+<li>平台层已经能创建 PodGroup、维护节点注解、接入 Katalyst 做 QoS 隔离；</li>
+<li>团队有能力 fork 并维护一个调度器（读得懂 framework、能改插件、能排障）。</li>
+</ul>
+<h3 id="不适合"><a class="header" href="#不适合">不适合</a></h3>
+<ul>
+<li>中小集群（&lt; 1000 节点）：三组件的运维成本和排障复杂度不划算；</li>
+<li>需要 DRA、动态资源分配、最新 K8s 特性：代码基线停在 1.24；</li>
+<li>需要开箱即用的配额/公平共享：开源版没有；</li>
+<li>不能接受单活组件：dispatcher/binder 同一时刻只有一个活跃实例，选主切换有秒级空窗、内存状态需要重建。</li>
+</ul>
+<h3 id="试用清单"><a class="header" href="#试用清单">试用清单</a></h3>
+<ol>
+<li><strong>锁版本</strong>：按 commit 构建镜像（无 tag），记录 client-go 1.24 的兼容边界；先在 1.24 集群验证，再评估 1.25+。</li>
+<li><strong>开 feature gate</strong>：<code>DispatcherNodeShuffle=true</code>（否则节点不会自动分区，只能外部打注解）、<code>ResourceReservation</code>/<code>SupportRescheduling</code> 按需；确认 <code>SchedulerConcurrentScheduling</code>/<code>SchedulerSubClusterConcurrentScheduling</code> 的默认值符合预期。</li>
+<li><strong>打注解</strong>：所有 Pod 显式设置 <code>pod-resource-type</code>、<code>pod-launcher</code>；需要 gang 的先建 PodGroup；需要 subcluster 的给节点打 label、Pod 写 nodeSelector。</li>
+<li><strong>配插件</strong>：如果在意放置质量，在 profile 里显式加 Score 插件（LeastAllocated/MostAllocated/BalancedAllocation/TopologySpread 等）和 <code>PercentageOfNodesToScore</code>；不要用默认的“随机可行节点”跑生产。</li>
+<li><strong>调 QPS</strong>：scheduler 的 <code>--kube-api-qps/burst</code>、apiserver 的 inflight 限制、binder 的并发，都要按“每 Pod 2-3 次写”估算。</li>
+<li><strong>监控</strong>：dispatcher 分发延迟/失败、scheduler unit 调度延迟/attempts、binder reject 原因、Pod 在 dispatched/assumed 状态停留时间、PodGroup 超时数。</li>
+<li><strong>演练</strong>：杀 scheduler（dispatcher 2 分钟判 inactive，<code>DispatchedPodsPopulator</code> 每 5 分钟扫一次 stale dispatched Pod，最坏约 7 分钟才把卡住的 Pod 重置）、杀 binder（观察 assumed 堆积与选主切换）、杀 dispatcher（观察新 Pod 停止分发与选主切换）、apiserver 限流（观察 PATCH 失败后的 reconciler）。</li>
+<li><strong>明确边界</strong>：配额/公平、PodGroup 创建、混部隔离分别由谁负责；不要把论文里的能力当成仓库能力。</li>
+</ol>
+<h2 id="十一证据索引"><a class="header" href="#十一证据索引">十一、证据索引</a></h2>
+<p>以下链接都 pin 到 <code>90de2d0</code>，行号按该 commit 核对。</p>
+<p><strong>组件与流程</strong></p>
+<ul>
+<li><a href="https://github.com/kubewharf/godel-scheduler/blob/90de2d0dd7e8e4dc99ef36b34b91a30fc171b368/pkg/dispatcher/dispatcher.go#L159-L304">dispatcher.Run 与四段队列</a></li>
+<li><a href="https://github.com/kubewharf/godel-scheduler/blob/90de2d0dd7e8e4dc99ef36b34b91a30fc171b368/pkg/dispatcher/dispatcher.go#L378-L484">dispatcher 选分片：unit 粘性 / owner 粘性 / 最空闲</a></li>
+<li><a href="https://github.com/kubewharf/godel-scheduler/blob/90de2d0dd7e8e4dc99ef36b34b91a30fc171b368/pkg/dispatcher/internal/store/dispatch.go#L230-L258">DispatchInfo 的最空闲选择（reservoir sampling）</a></li>
+<li><a href="https://github.com/kubewharf/godel-scheduler/blob/90de2d0dd7e8e4dc99ef36b34b91a30fc171b368/pkg/dispatcher/internal/queue/unit.go#L358-L384">unit 就绪判定（gang 第一道闸）</a></li>
+<li><a href="https://github.com/kubewharf/godel-scheduler/blob/90de2d0dd7e8e4dc99ef36b34b91a30fc171b368/pkg/dispatcher/node-shuffler/node_shuffler.go#L211-L296">节点分区与 NodeShuffler</a></li>
+<li><a href="https://github.com/kubewharf/godel-scheduler/blob/90de2d0dd7e8e4dc99ef36b34b91a30fc171b368/pkg/dispatcher/scheduler-maintainer/maintainer_util.go#L94-L112">scheduler 失效判定（2 分钟）</a></li>
+</ul>
+<p><strong>状态机与调度核心</strong></p>
+<ul>
+<li><a href="https://github.com/kubewharf/godel-scheduler/blob/90de2d0dd7e8e4dc99ef36b34b91a30fc171b368/pkg/util/pod/podstate.go#L30-L300">Pod 状态注解与判定</a></li>
+<li><a href="https://github.com/kubewharf/godel-scheduler/blob/90de2d0dd7e8e4dc99ef36b34b91a30fc171b368/pkg/scheduler/core/unit_scheduler/unit_scheduler.go#L303-L468">unitScheduler.Schedule</a></li>
+<li><a href="https://github.com/kubewharf/godel-scheduler/blob/90de2d0dd7e8e4dc99ef36b34b91a30fc171b368/pkg/scheduler/core/unit_scheduler/unit_scheduler.go#L470-L500">unit 成功判定与 DispatchToAnotherScheduler</a></li>
+<li><a href="https://github.com/kubewharf/godel-scheduler/blob/90de2d0dd7e8e4dc99ef36b34b91a30fc171b368/pkg/scheduler/core/unit_scheduler/unit_scheduler.go#L775-L872">PersistSuccessfulPods（assumed 注解）</a></li>
+<li><a href="https://github.com/kubewharf/godel-scheduler/blob/90de2d0dd7e8e4dc99ef36b34b91a30fc171b368/pkg/scheduler/core/pod_scheduler/pod_scheduler.go#L428-L590">分区优先 + 并行过滤</a></li>
+<li><a href="https://github.com/kubewharf/godel-scheduler/blob/90de2d0dd7e8e4dc99ef36b34b91a30fc171b368/pkg/scheduler/core/pod_scheduler/pod_scheduler.go#L606-L631">可行节点数量公式</a></li>
+<li><a href="https://github.com/kubewharf/godel-scheduler/blob/90de2d0dd7e8e4dc99ef36b34b91a30fc171b368/pkg/scheduler/core/pod_scheduler/pod_scheduler.go#L778-L835">选主与 owner 级节点缓存</a></li>
+<li><a href="https://github.com/kubewharf/godel-scheduler/blob/90de2d0dd7e8e4dc99ef36b34b91a30fc171b368/pkg/scheduler/factory.go#L52-L107">默认插件（无 Score）</a></li>
+<li><a href="https://github.com/kubewharf/godel-scheduler/blob/90de2d0dd7e8e4dc99ef36b34b91a30fc171b368/pkg/framework/api/switch.go#L26-L74">GT/BE 位图与 subCluster 分配</a></li>
+<li><a href="https://github.com/kubewharf/godel-scheduler/blob/90de2d0dd7e8e4dc99ef36b34b91a30fc171b368/pkg/scheduler/switch.go#L394-L406">Pod 的 switch type 解析</a></li>
+<li><a href="https://github.com/kubewharf/godel-scheduler/blob/90de2d0dd7e8e4dc99ef36b34b91a30fc171b368/pkg/plugins/unitqueuesort/default_priority_sort.go#L46-L79">unit 队列排序</a></li>
+<li><a href="https://github.com/kubewharf/godel-scheduler/blob/90de2d0dd7e8e4dc99ef36b34b91a30fc171b368/pkg/scheduler/framework/plugins/coscheduling/coscheduling.go#L69-L100">Coscheduling 插件（空 Filter）</a></li>
+</ul>
+<p><strong>抢占与 Binder</strong></p>
+<ul>
+<li><a href="https://github.com/kubewharf/godel-scheduler/blob/90de2d0dd7e8e4dc99ef36b34b91a30fc171b368/pkg/scheduler/factory.go#L65-L100">抢占 searching 默认集合</a></li>
+<li><a href="https://github.com/kubewharf/godel-scheduler/blob/90de2d0dd7e8e4dc99ef36b34b91a30fc171b368/pkg/scheduler/framework/preemption-plugins/searching/preemptibilitychecker/preemptibilitychecker.go#L51-L75">可被抢占的判定</a></li>
+<li><a href="https://github.com/kubewharf/godel-scheduler/blob/90de2d0dd7e8e4dc99ef36b34b91a30fc171b368/pkg/scheduler/framework/preemption-plugins/searching/newlystartedprotectionchecker/newlystartedprotectionchecker.go#L60-L75">新启动保护期</a></li>
+<li><a href="https://github.com/kubewharf/godel-scheduler/blob/90de2d0dd7e8e4dc99ef36b34b91a30fc171b368/pkg/binder/godel_binder.go#L233-L301">binder 六阶段</a></li>
+<li><a href="https://github.com/kubewharf/godel-scheduler/blob/90de2d0dd7e8e4dc99ef36b34b91a30fc171b368/pkg/binder/godel_binder_algorithm.go#L121-L210">binder 冲突检查与 Bind</a></li>
+<li><a href="https://github.com/kubewharf/godel-scheduler/blob/90de2d0dd7e8e4dc99ef36b34b91a30fc171b368/pkg/binder/godel_binder.go#L948-L1008">binder 失败拒绝</a></li>
+<li><a href="https://github.com/kubewharf/godel-scheduler/blob/90de2d0dd7e8e4dc99ef36b34b91a30fc171b368/pkg/binder/controller/pod_group_state_machine.md">PodGroup 状态机文档</a></li>
+</ul>
+<p><strong>配置、特性与文档</strong></p>
+<ul>
+<li><a href="https://github.com/kubewharf/godel-scheduler/blob/90de2d0dd7e8e4dc99ef36b34b91a30fc171b368/pkg/features/godel_features.go#L102-L113">feature gates 默认值</a></li>
+<li><a href="https://github.com/kubewharf/godel-scheduler/blob/90de2d0dd7e8e4dc99ef36b34b91a30fc171b368/pkg/scheduler/apis/config/types.go#L60-L130">调度器默认常量</a></li>
+<li><a href="https://github.com/kubewharf/godel-scheduler/blob/90de2d0dd7e8e4dc99ef36b34b91a30fc171b368/docs/performance/best-practice.md">性能评测方法</a></li>
+<li><a href="https://github.com/kubewharf/godel-scheduler/blob/90de2d0dd7e8e4dc99ef36b34b91a30fc171b368/docs/features/gang-scheduling.md">Gang Scheduling quickstart</a></li>
+<li><a href="https://github.com/kubewharf/godel-scheduler/blob/90de2d0dd7e8e4dc99ef36b34b91a30fc171b368/docs/features/resource-reservation.md">资源预留 quickstart</a></li>
+<li><a href="https://github.com/kubewharf/godel-scheduler/blob/90de2d0dd7e8e4dc99ef36b34b91a30fc171b368/docs/functionality/job-level-affinity/job-level-affinity-overview.md">Job Level Affinity 设计</a></li>
+</ul>
+<p><strong>外部资料</strong></p>
+<ul>
+<li><a href="https://doi.org/10.1145/3620678.3624663">SoCC 2023 论文（DOI）</a></li>
+<li><a href="https://www.infoq.cn/article/zio3yh3irgucfkir2bqx">InfoQ：Gödel 在离线混部统一调度系统</a></li>
+<li><a href="https://github.com/kubewharf">KubeWharf 组织</a></li>
+<li><a href="https://github.com/kubewharf/godel-rescheduler">godel-rescheduler</a></li>
+</ul>
+<h2 id="本-wiki-相关页面"><a class="header" href="#本-wiki-相关页面">本 wiki 相关页面</a></h2>
+<ul>
+<li><a href="./scheduling-overview.html">调度器源码与策略：专题导读</a>：把 Gödel 放回“实体/周期/暂记/权益/可行性”五个模型里对照。</li>
+<li><a href="./native-scheduler.html">kube-scheduler：对象、队列与调度主流程</a>：单进程 assume/confirm/rollback 是 Gödel 拆分的起点。</li>
+<li><a href="./volcano-scheduler.html">Volcano 调度器：Session、Action 与队列模型</a>：另一种 gang 与事务模型，和 Gödel 的 unit/binder 对照。</li>
+<li><a href="./kueue.html">Kueue</a>：作业级准入与配额，正好补 Gödel 开源版缺失的那一层。</li>
+<li><a href="./scheduling-framework.html">Scheduling Framework：扩展点、状态与并发语义</a>：理解 Gödel 四套框架（Pod/Unit/Preemption/Binder）与上游 Framework 的差异。</li>
+<li><a href="./scheduling-strategy.html">调度策略与约束：配额、Gang、拓扑与 DRA</a>：Gödel 的 gang/拓扑/分区在统一策略框架里的位置。</li>
+<li><a href="./scheduling-evidence.html">调度正确性与优化证据</a>：如何验证 Gödel 的 assume/绑定/回滚不变式。</li>
+<li><a href="../../AI_Infrastructure/Accelerators/hami.html">HAMi</a>：Gödel 的混部隔离依赖 Katalyst，HAMi 是另一条设备虚拟化路线。</li>
+<li><a href="../../AI_Infrastructure/Heterogeneous_Resources/training-inference-mix.html">训推混部与协同放置</a>：在离线混部的容量与干扰模型。</li>
+<li><a href="../../../Distributed_Systems/mesos.html">Apache Mesos</a>：两级调度与 offer 模型，和 dispatcher/scheduler 的分层对照。</li>
+</ul>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="../../../../scheduling.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                            </a>
+
+                            <a rel="next prefetch" href="../../../../docs/Cloud_Native/Kubernetes/Scheduling/kueue.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                            </a>
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="../../../../scheduling.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                    </a>
+
+                    <a rel="next prefetch" href="../../../../docs/Cloud_Native/Kubernetes/Scheduling/kueue.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                    </a>
+            </nav>
+
+        </div>
+
+        <template id=fa-eye><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M288 32c-80.8 0-145.5 36.8-192.6 80.6C48.6 156 17.3 208 2.5 243.7c-3.3 7.9-3.3 16.7 0 24.6C17.3 304 48.6 356 95.4 399.4C142.5 443.2 207.2 480 288 480s145.5-36.8 192.6-80.6c46.8-43.5 78.1-95.4 93-131.1c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C433.5 68.8 368.8 32 288 32zM432 256c0 79.5-64.5 144-144 144s-144-64.5-144-144s64.5-144 144-144s144 64.5 144 144zM288 192c0 35.3-28.7 64-64 64c-11.5 0-22.3-3-31.6-8.4c-.2 2.8-.4 5.5-.4 8.4c0 53 43 96 96 96s96-43 96-96s-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6z"/></svg></span></template>
+        <template id=fa-eye-slash><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M38.8 5.1C28.4-3.1 13.3-1.2 5.1 9.2S-1.2 34.7 9.2 42.9l592 464c10.4 8.2 25.5 6.3 33.7-4.1s6.3-25.5-4.1-33.7L525.6 386.7c39.6-40.6 66.4-86.1 79.9-118.4c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C465.5 68.8 400.8 32 320 32c-68.2 0-125 26.3-169.3 60.8L38.8 5.1zM223.1 149.5C248.6 126.2 282.7 112 320 112c79.5 0 144 64.5 144 144c0 24.9-6.3 48.3-17.4 68.7L408 294.5c5.2-11.8 8-24.8 8-38.5c0-53-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6c0 10.2-2.4 19.8-6.6 28.3l-90.3-70.8zm223.1 298L373 389.9c-16.4 6.5-34.3 10.1-53 10.1c-79.5 0-144-64.5-144-144c0-6.9 .5-13.6 1.4-20.2L83.1 161.5C60.3 191.2 44 220.8 34.5 243.7c-3.3 7.9-3.3 16.7 0 24.6c14.9 35.7 46.2 87.7 93 131.1C174.5 443.2 239.2 480 320 480c47.8 0 89.9-12.9 126.2-32.5z"/></svg></span></template>
+        <template id=fa-copy><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M502.6 70.63l-61.25-61.25C435.4 3.371 427.2 0 418.7 0H255.1c-35.35 0-64 28.66-64 64l.0195 256C192 355.4 220.7 384 256 384h192c35.2 0 64-28.8 64-64V93.25C512 84.77 508.6 76.63 502.6 70.63zM464 320c0 8.836-7.164 16-16 16H255.1c-8.838 0-16-7.164-16-16L239.1 64.13c0-8.836 7.164-16 16-16h128L384 96c0 17.67 14.33 32 32 32h47.1V320zM272 448c0 8.836-7.164 16-16 16H63.1c-8.838 0-16-7.164-16-16L47.98 192.1c0-8.836 7.164-16 16-16H160V128H63.99c-35.35 0-64 28.65-64 64l.0098 256C.002 483.3 28.66 512 64 512h192c35.2 0 64-28.8 64-64v-32h-47.1L272 448z"/></svg></span></template>
+        <template id=fa-play><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M73 39c-14.8-9.1-33.4-9.4-48.5-.9S0 62.6 0 80V432c0 17.4 9.4 33.4 24.5 41.9s33.7 8.1 48.5-.9L361 297c14.3-8.7 23-24.2 23-41s-8.7-32.2-23-41L73 39z"/></svg></span></template>
+        <template id=fa-clock-rotate-left><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M75 75L41 41C25.9 25.9 0 36.6 0 57.9V168c0 13.3 10.7 24 24 24H134.1c21.4 0 32.1-25.9 17-41l-30.8-30.8C155 85.5 203 64 256 64c106 0 192 86 192 192s-86 192-192 192c-40.8 0-78.6-12.7-109.7-34.4c-14.5-10.1-34.4-6.6-44.6 7.9s-6.6 34.4 7.9 44.6C151.2 495 201.7 512 256 512c141.4 0 256-114.6 256-256S397.4 0 256 0C185.3 0 121.3 28.7 75 75zm181 53c-13.3 0-24 10.7-24 24V256c0 6.4 2.5 12.5 7 17l72 72c9.4 9.4 24.6 9.4 33.9 0s9.4-24.6 0-33.9l-65-65V152c0-13.3-10.7-24-24-24z"/></svg></span></template>
+
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="../../../../elasticlunr-ef4e11c1.min.js"></script>
+        <script src="../../../../mark-09e88c2c.min.js"></script>
+        <script src="../../../../searcher-c2a407aa.js"></script>
+
+        <script src="../../../../clipboard-1626706a.min.js"></script>
+        <script src="../../../../highlight-abc7f01d.js"></script>
+        <script src="../../../../book-a0b12cfe.js"></script>
+
+        <!-- Custom JS scripts -->
+        <script src="../../../../theme/giscus-edff37af.js"></script>
+        <script src="../../../../theme/goatcounter-6da6732a.js"></script>
+        <script src="../../../../theme/mermaid-336df803.min.js"></script>
+        <script src="../../../../theme/mermaid-init-7cdebe5d.js"></script>
+
+
+
+    </div>
+    </body>
+</html>

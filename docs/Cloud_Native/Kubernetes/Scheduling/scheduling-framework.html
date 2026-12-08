@@ -35,10 +35,10 @@
             const path_to_root = "../../../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../../../searchindex-935c1954.js";
+            window.path_to_searchindex_js = "../../../../searchindex-b6a82d75.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="../../../../toc-e524fde4.js"></script>
+        <script src="../../../../toc-6e4d5c7e.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -335,6 +335,23 @@ PreFilterExtensions() PreFilterExtensions
 <li><strong><code>Skip</code> 会连带跳过耦合的 Filter 与 PreFilterExtensions</strong>：返回 Skip 时 <code>PreFilterResult</code> 与其它字段全部忽略，插件名被记入 <code>skipFilterPlugins</code>，后续 <code>RunFilterPlugins</code> 直接跳过它。</li>
 </ol>
 <p><code>PreFilterExtensions</code> 提供 <code>AddPod</code>/<code>RemovePod</code> 两个增量回调，用于抢占/驱逐模拟“把某个 Pod 加进/移出这个节点后是否还可行“（<a href="https://github.com/kubernetes/kubernetes/blob/c50e5395f1ae2d4a2c05f28fdcc38c0916cc1a32/staging/src/k8s.io/kube-scheduler/framework/interface.go#L500-L515">interface.go#L500-L515</a>）。这里有一个 v1.37 特别标注的坑：<strong>传进来的 <code>NodeInfo</code> 可能是共享的、非快照对象（尤其跨节点 victim 场景），必须只读，不得调用 <code>RemovePod</code>/<code>AddPodInfo</code> 去改它</strong>；直接读 NodeInfo 而不是读 CycleState 的插件在这些节点上会看到 stale 状态。</p>
+<h4 id="421-prefilter-能不能把所有节点都筛了"><a class="header" href="#421-prefilter-能不能把所有节点都筛了">4.2.1 PreFilter 能不能把所有节点都筛了？</a></h4>
+<p><strong>技术上可以，框架不会阻止。</strong> PreFilter 拿到的是 <code>nodes []NodeInfo</code>，插件完全可以遍历所有节点、自己实现一套完整筛选，然后返回 <code>PreFilterResult{NodeNames: feasible}</code>。</p>
+<p>但这样做会失去四样东西：</p>
+<ol>
+<li><strong>并行化</strong>：Filter 由 <code>Parallelizer</code> 按节点并行调用；PreFilter 是单次串行调用。插件当然可以自己在 PreFilter 里起 goroutine，但线程安全、context 取消、错误聚合都要自己处理，框架的并行器和指标不会替你完成。</li>
+<li><strong>提前终止</strong>：<code>findNodesThatPassFilters</code> 找到足够多的可行节点后可以停止搜索；PreFilter 的遍历没有这个机制，除非插件自己在循环里检查 <code>ctx</code>。</li>
+<li><strong>per-node 诊断</strong>：Filter 会把每个节点的失败原因写进 <code>NodeToStatus</code>，供 PostFilter/抢占使用；PreFilter 只能给出 Pod 级结论或一个节点子集。</li>
+<li><strong>抢占语义</strong>：<code>PreFilterResult</code> 排除的节点会被框架当成 <code>UnschedulableAndUnresolvable</code>，<strong>不进入抢占候选</strong>。如果某个节点只是“现在资源不够、驱逐别人可能行”，就必须留给 Filter 返回 <code>Unschedulable</code>，不能在 PreFilter 里剪掉。</li>
+</ol>
+<p>框架的“约束”是接口形状，不是运行时拦截：</p>
+<ul>
+<li>PreFilter 返回的是 <code>PreFilterResult</code>，不是逐节点 <code>Status</code>；</li>
+<li>被排除的节点统一标记为 <code>Unresolvable</code>；</li>
+<li>如果插件同时实现 Filter，Filter 仍然会被调用（除非 PreFilter 返回 <code>Skip</code>）；</li>
+<li>没有 CPU/时间配额，也没有沙箱；一个慢 PreFilter 会直接阻塞整个调度周期。</li>
+</ul>
+<p>因此，PreFilter 的正确用法是“算一次、剪一批、早拒绝”，而不是替代 Filter 做逐节点可行性判断。</p>
 <h3 id="43-filter按节点并行的可行性判定"><a class="header" href="#43-filter按节点并行的可行性判定">4.3 Filter：按节点并行的可行性判定</a></h3>
 <pre><code class="language-go">Filter(ctx context.Context, state CycleState, pod *v1.Pod, nodeInfo NodeInfo) *Status
 </code></pre>
@@ -724,7 +741,65 @@ sched, err := scheduler.New(ctx, kubeClient, informerFactory, dynInformerFactory
 	scheduler.WithFrameworkOutOfTreeRegistry(registry), // 与 in-tree registry 合并，重名即错
 	scheduler.WithProfiles(cfg.Profiles...))
 </code></pre>
-<p><code>PluginFactory</code> 的类型是 <code>func(ctx context.Context, configuration runtime.Object, f fwk.Handle) (fwk.Plugin, error)</code>（<a href="https://github.com/kubernetes/kubernetes/blob/c50e5395f1ae2d4a2c05f28fdcc38c0916cc1a32/pkg/scheduler/framework/runtime/registry.go#L31-L40">registry.go#L31-L40</a>、<a href="https://github.com/kubernetes/kubernetes/blob/c50e5395f1ae2d4a2c05f28fdcc38c0916cc1a32/pkg/scheduler/framework/runtime/registry.go#L71-L90">#L71-L90</a>）。配置见 §3：<code>multiPoint.enabled</code> 一行就同时启用 PreFilter/Filter/Score；只想在 Filter+Score 生效就分别写进 <code>filter.enabled</code> 与 <code>score.enabled</code>。两个易错点：插件名必须与配置字符串完全一致（否则报 <code>... does not exist</code>），Score 必须有非 0 权重（否则启动失败）。</p>
+<p><code>PluginFactory</code> 的类型是 <code>func(ctx context.Context, configuration runtime.Object, f fwk.Handle) (fwk.Plugin, error)</code>（<a href="https://github.com/kubernetes/kubernetes/blob/c50e5395f1ae2d4a2c05f28fdcc38c0916cc1a32/pkg/scheduler/framework/runtime/registry.go#L31-L40">registry.go#L31-L40</a>、<a href="https://github.com/kubernetes/kubernetes/blob/c50e5395f1ae2d4a2c05f28fdcc38c0916cc1a32/pkg/scheduler/framework/runtime/registry.go#L71-L90">#L71-L90</a>）。<code>New</code> 在每个 profile 启动时调用一次，插件实例跨 Pod、跨周期复用，所以必须并发安全；每个 Pod 的临时状态放 <code>CycleState</code>，不要放插件字段。配置见 §3：<code>multiPoint.enabled</code> 一行就同时启用 PreFilter/Filter/Score；只想在 Filter+Score 生效就分别写进 <code>filter.enabled</code> 与 <code>score.enabled</code>。两个易错点：插件名必须与配置字符串完全一致（否则报 <code>... does not exist</code>），Score 必须有非 0 权重（否则启动失败）。</p>
+<p>实际构建自定义 scheduler 时，通常不需要自己调 <code>scheduler.New</code>，而是复用 kube-scheduler 的 <code>app</code> 包：</p>
+<pre><code class="language-go">func main() {
+	cmd := app.NewSchedulerCommand(
+		app.WithPlugin(sampletopologyfit.Name, sampletopologyfit.New),
+	)
+	if err := cmd.Execute(); err != nil {
+		os.Exit(1)
+	}
+}
+</code></pre>
+<p><code>app.WithPlugin</code> 就是官方给 out-of-tree 插件留的注册入口（<a href="https://github.com/kubernetes/kubernetes/blob/c50e5395f1ae2d4a2c05f28fdcc38c0916cc1a32/cmd/kube-scheduler/app/server.go#L425-L431">server.go#L425-L431</a>）；它把插件注册进 registry，后面的配置校验、leader election、metrics 端点都复用原 binary。</p>
+<h3 id="91-必须编译吗http-extender-vs-out-of-tree-插件"><a class="header" href="#91-必须编译吗http-extender-vs-out-of-tree-插件">9.1 必须编译吗？HTTP Extender vs out-of-tree 插件</a></h3>
+<p>不是必须编译。Kubernetes 还有一套 <strong>HTTP Scheduler Extender</strong>，默认 kube-scheduler 二进制就支持，只要在 <code>KubeSchedulerConfiguration</code> 的 <code>extenders</code> 里配置 URL：</p>
+<pre><code class="language-yaml">apiVersion: kubescheduler.config.k8s.io/v1
+kind: KubeSchedulerConfiguration
+
+extenders:
+- urlPrefix: "http://my-extender.default.svc:8080"
+  filterVerb: "filter"
+  prioritizeVerb: "prioritize"
+  bindVerb: "bind"
+  weight: 1
+  httpTimeout: 5s
+  nodeCacheCapable: true
+  ignorable: false
+</code></pre>
+<p>Extender 是独立服务，实现 <code>filter</code> / <code>prioritize</code> / <code>bind</code> / <code>preempt</code> 这几个 HTTP verb；请求/响应类型在 <code>k8s.io/kube-scheduler/extender/v1</code>。它适合“对可行节点再做一层过滤”“给节点加分”“自己绑定”这类有限逻辑。</p>
+<p>但 Extender <strong>不是 Framework 的远程版本</strong>：</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>能力</th><th>HTTP Extender</th><th>out-of-tree Framework 插件</th></tr>
+</thead>
+<tbody>
+<tr><td>Filter / Score（Prioritize）</td><td>有</td><td>有</td></tr>
+<tr><td>Bind / Preempt</td><td>有</td><td>有</td></tr>
+<tr><td>PreFilter / PreFilterExtensions</td><td>无</td><td>有</td></tr>
+<tr><td>Reserve / Unreserve</td><td>无</td><td>有</td></tr>
+<tr><td>Permit（等待/放行）</td><td>无</td><td>有</td></tr>
+<tr><td>PostFilter</td><td>无</td><td>有</td></tr>
+<tr><td>PreBind / PostBind</td><td>无</td><td>有</td></tr>
+<tr><td>CycleState</td><td>无</td><td>有</td></tr>
+<tr><td>调用位置</td><td>in-tree Filter 之后、Score 之后</td><td>任意扩展点</td></tr>
+<tr><td>性能</td><td>同步 HTTP，容易成为瓶颈</td><td>进程内调用，Filter/Score 可并行</td></tr>
+<tr><td>动态加载</td><td>改配置即可</td><td>必须编译进 binary</td></tr>
+</tbody>
+</table>
+</div>
+<p>所以：</p>
+<ul>
+<li><strong>只需要 Filter/Prioritize/Bind/Preempt</strong> → 用 Extender，不用编译 scheduler；</li>
+<li><strong>需要 PreFilter/Reserve/Permit/PostFilter/PreBind/CycleState/gang</strong> → 必须编译；</li>
+<li><strong>需要作业级配额/队列/公平</strong> → 用 Kueue，不需要写 scheduler 插件；</li>
+<li><strong>需要 gang/批调度</strong> → 用 Volcano 的现成 scheduler；</li>
+<li><strong>需要的插件已经在 scheduler-plugins 里</strong> → 用它的预构建镜像，不必自己从零写；</li>
+<li><strong>设备切分/可见性</strong> → device plugin / DRA driver，不是 scheduler 插件。</li>
+</ul>
+<p>Extender 的代价要写清楚：它在调度周期里同步调用，<code>Filter</code> 超时会失败整个 Pod 的调度，<code>Prioritize</code> 超时通常会被忽略；它拿不到 <code>CycleState</code>，也不能参与 Permit 的等待/放行。<code>ignorable: true</code> 只能容忍错误/不可达，不能消除 HTTP 延迟。</p>
 <h2 id="10-配置与运维"><a class="header" href="#10-配置与运维">10. 配置与运维</a></h2>
 <ul>
 <li><strong>指标</strong>：<code>framework_extension_point_duration_seconds{extension_point,status,profile}</code> 按扩展点聚合，<code>plugin_execution_duration_seconds{plugin,extension_point,status}</code> 按插件（BETA，采样受 <code>pluginMetricsSamplePercent</code> 影响），<code>permit_wait_duration_seconds{result}</code> 看 Permit 等待（<a href="https://github.com/kubernetes/kubernetes/blob/c50e5395f1ae2d4a2c05f28fdcc38c0916cc1a32/pkg/scheduler/metrics/metrics.go#L406-L425">metrics.go#L406-L425</a>、<a href="https://github.com/kubernetes/kubernetes/blob/c50e5395f1ae2d4a2c05f28fdcc38c0916cc1a32/pkg/scheduler/metrics/metrics.go#L457-L466">#L457-L466</a>）。<code>extension_point</code> 的取值集合见 <code>metrics.ExtensionPoints</code>。</li>

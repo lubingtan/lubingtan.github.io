@@ -35,10 +35,10 @@
             const path_to_root = "../../../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../../../searchindex-935c1954.js";
+            window.path_to_searchindex_js = "../../../../searchindex-b6a82d75.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="../../../../toc-e524fde4.js"></script>
+        <script src="../../../../toc-6e4d5c7e.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -289,6 +289,38 @@
 <li><strong>集群</strong>：多集群场景下还要加数据/镜像位置、网络连通、集群配额与故障域。</li>
 </ul>
 <p>DRA 把这套可行性从“扩展资源计数“推进到“按 claim 申请、按设备属性筛选、按 CEL 约束选择“，但并没有消除上面的任何一层；它只是把“设备“这一层变成了可编程的分配问题。</p>
+<h3 id="36-三种-admission-与两个-workload"><a class="header" href="#36-三种-admission-与两个-workload">3.6 三种 admission 与两个 Workload</a></h3>
+<p>专题里说的“准入平面”是一个分析模型，不是 Kubernetes 的某个组件。实际至少有三层，失败表现完全不同：</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>层</th><th>谁执行</th><th>决定什么</th><th>失败表现</th></tr>
+</thead>
+<tbody>
+<tr><td><strong>API admission</strong></td><td>kube-apiserver 的 mutating/validating 链、ResourceQuota、VAP、webhook</td><td>这个 API 对象能不能写进 etcd</td><td>4xx，对象根本不存在</td></tr>
+<tr><td><strong>workload admission</strong></td><td>Kueue scheduler / AdmissionCheck；Volcano <code>enqueue</code></td><td>作业能不能开始、配额/flavor 是否预留</td><td>对象存在，但 Job suspended / PodGroup Pending / 没有 Pod</td></tr>
+<tr><td><strong>queue admission</strong></td><td>kube-scheduler <code>PreEnqueue</code>、SchedulingGates</td><td>已存在的 Pod 能不能进 activeQ</td><td>Pod 存在但 gated，不进调度队列</td></tr>
+</tbody>
+</table>
+</div>
+<p>所以“创建工作负载成功”与“工作负载开始运行”不是一回事：前者是 API admission，后者要过 workload admission，再往后才是 placement（Filter/Score/Bind）和 runtime（kubelet）。</p>
+<p>还有一个容易混淆的点：<strong>Kueue 的 Workload 与原生 Kubernetes 的 Workload 是两个 API 对象，只是同名</strong>。</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th></th><th>Kueue Workload</th><th>原生 Workload</th></tr>
+</thead>
+<tbody>
+<tr><td>API group</td><td><code>kueue.x-k8s.io/v1beta2</code></td><td><code>scheduling.k8s.io/v1beta1</code></td></tr>
+<tr><td>谁创建</td><td>Kueue job framework controller</td><td>Job controller（<code>WorkloadWithJob</code>）或上层 controller</td></tr>
+<tr><td>主平面</td><td>作业级 admission/配额</td><td>PodGroup 级调度分组</td></tr>
+<tr><td>是否决定作业能否开始</td><td>是</td><td>否；Pod 仍会被创建</td></tr>
+<tr><td>是否决定节点</td><td>否</td><td>否；仍由 Filter/Score/Bind 决定</td></tr>
+<tr><td>是否有队列/借用/Admitted</td><td>有</td><td>没有</td></tr>
+</tbody>
+</table>
+</div>
+<p>原生 Workload 只是“调度意图模板”，PodGroup 才是 scheduler 消费的运行时对象。它能让 scheduler 理解 gang/拓扑/disruption，但<strong>不会</strong>因为配额不足而阻止 Job 创建 Pod。详见 <a href="./scheduling-strategy.html">调度策略与约束</a> 与 <a href="./native-scheduler.html">kube-scheduler 主流程</a>。</p>
 <h2 id="4-页面导航"><a class="header" href="#4-页面导航">4. 页面导航</a></h2>
 <div class="table-wrapper">
 <table>
@@ -359,6 +391,7 @@
 <li><a href="./native-scheduler.html">kube-scheduler：对象、队列与调度主流程</a></li>
 <li><a href="./scheduling-framework.html">Scheduling Framework：扩展点、状态与并发语义</a></li>
 <li><a href="./volcano-scheduler.html">Volcano 调度器：Session、Action 与队列模型</a></li>
+<li><a href="./godel-scheduler.html">Gödel Scheduler：多分片、乐观并发的在离线统一调度器</a></li>
 <li><a href="./scheduling-strategy.html">调度策略与约束：配额、Gang、拓扑与 DRA</a></li>
 <li><a href="./scheduling-evidence.html">调度正确性与优化证据：不变式、指标与同轨迹对比</a></li>
 <li><a href="./kueue.html">Kueue</a></li>
